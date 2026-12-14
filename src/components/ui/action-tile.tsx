@@ -18,6 +18,8 @@ type ActionTileProps = {
   /** What the tap does ("Add a bill reminder"), not just the name. */
   accessibilityLabel: string;
   onPress: () => void;
+  onLongPress?: () => void;
+  selected?: boolean;
 };
 
 /**
@@ -25,7 +27,7 @@ type ActionTileProps = {
  * feature's hue, and a one-line label. Every tile is drawn the same way so a
  * grid of them reads as one control, and only the hue and glyph change.
  */
-export function ActionTile({ label, icon, color, accessibilityLabel, onPress }: ActionTileProps) {
+export function ActionTile({ label, icon, color, accessibilityLabel, onPress, onLongPress, selected }: ActionTileProps) {
   const theme = useTheme();
   const isDark = useIsDark();
   const hue = color ?? theme.accent;
@@ -33,11 +35,17 @@ export function ActionTile({ label, icon, color, accessibilityLabel, onPress }: 
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={320}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [
         styles.tile,
-        { backgroundColor: theme.card, borderColor: theme.cardBorder },
+        {
+          backgroundColor: theme.card,
+          borderColor: selected ? theme.accent : theme.cardBorder,
+          borderWidth: selected ? 1.5 : StyleSheet.hairlineWidth,
+        },
         // Same depth rule as Card: a soft shadow on the light page, a hairline
         // edge on black where shadows cannot be seen.
         !isDark && Elevation.low,

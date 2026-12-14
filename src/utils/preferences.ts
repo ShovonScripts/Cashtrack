@@ -1,5 +1,6 @@
 import { COUNTRIES } from '../constants/countries.ts';
 import { isQuoteTopic } from '../constants/quotes.ts';
+import { DEFAULT_QUICK_ACTION_IDS, sanitizeQuickActionIds } from '../constants/quick-actions.ts';
 import { StorageParseError } from '../storage/storage-errors.ts';
 import { EXPENSE_CATEGORIES } from '../types/expense.ts';
 import type { GenderOption, ThemeMode, UserPreferences } from '../types/preferences.ts';
@@ -108,6 +109,9 @@ export function sanitizePreferences(value: unknown): UserPreferences {
   const quoteTopics = Array.isArray(candidate.quoteTopics)
     ? [...new Set(candidate.quoteTopics.filter(isQuoteTopic))]
     : [];
+  const quickActionIds = Array.isArray(candidate.quickActionIds)
+    ? sanitizeQuickActionIds(candidate.quickActionIds)
+    : [...DEFAULT_QUICK_ACTION_IDS];
 
   return {
     profile: {
@@ -140,5 +144,6 @@ export function sanitizePreferences(value: unknown): UserPreferences {
     showLaunchQuote,
     enableHaptics,
     quoteTopics,
+    quickActionIds,
   };
 }

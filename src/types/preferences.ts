@@ -1,4 +1,5 @@
 import type { CountryCode } from '@/constants/countries';
+import { DEFAULT_QUICK_ACTION_IDS } from '../constants/quick-actions.ts';
 import type { QuoteTopic } from '@/constants/quotes';
 
 export type GenderOption = 'woman' | 'man' | 'other' | '';
@@ -47,6 +48,8 @@ export type UserPreferences = {
   enableHaptics?: boolean;
   /** Topics the daily quote is picked from. Empty means every topic. */
   quoteTopics?: QuoteTopic[];
+  /** Ordered IDs of the quick action shortcuts shown on Home (up to 8). */
+  quickActionIds?: string[];
 };
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -73,5 +76,6 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   showLaunchQuote: true,
   enableHaptics: false,
   quoteTopics: [],
+  quickActionIds: [...DEFAULT_QUICK_ACTION_IDS],
 };
 

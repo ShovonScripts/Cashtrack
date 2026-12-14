@@ -14,6 +14,7 @@ import { AppState, Platform } from 'react-native';
 import { EXPENSE_CATEGORIES, type Expense, type ExpenseCategory, type ExpenseDraft } from '@/types/expense';
 import { getCountry, type CountryCode, type CountryOption } from '@/constants/countries';
 import type { QuoteTopic } from '@/constants/quotes';
+import { DEFAULT_QUICK_ACTION_IDS, sanitizeQuickActionIds } from '@/constants/quick-actions';
 import { formatCurrency } from '@/utils/expense';
 import { mergeExpenseChanges } from '@/utils/expense-draft';
 import { roundMoney } from '@/utils/money';
@@ -162,6 +163,9 @@ type PreferencesContextValue = {
   /** Topics the daily quote is picked from. Empty means every topic. */
   quoteTopics: readonly QuoteTopic[];
   setQuoteTopics: (topics: QuoteTopic[]) => void;
+  /** Ordered IDs of the quick action shortcuts shown on Home (up to 8). */
+  quickActionIds: readonly string[];
+  setQuickActionIds: (ids: string[]) => void;
 };
 
 const NO_QUOTE_TOPICS: readonly QuoteTopic[] = [];
@@ -642,6 +646,10 @@ export function ExpenseProvider({ children }: { children: ReactNode }) {
     setPreferences((current) => ({ ...current, quoteTopics: [...new Set(topics)] }));
   }, []);
 
+  const setQuickActionIds = useCallback((ids: string[]) => {
+    setPreferences((current) => ({ ...current, quickActionIds: sanitizeQuickActionIds(ids) }));
+  }, []);
+
   const setAppLockEnabled = useCallback((enabled: boolean) => {
     setPreferences((current) => ({ ...current, appLockEnabled: enabled }));
   }, []);
@@ -796,6 +804,8 @@ export function ExpenseProvider({ children }: { children: ReactNode }) {
     setEnableHaptics,
     quoteTopics: preferences.quoteTopics ?? NO_QUOTE_TOPICS,
     setQuoteTopics,
+    quickActionIds: preferences.quickActionIds ?? DEFAULT_QUICK_ACTION_IDS,
+    setQuickActionIds,
   }), [
     preferences,
     country,
@@ -826,6 +836,7 @@ export function ExpenseProvider({ children }: { children: ReactNode }) {
     setShowLaunchQuote,
     setEnableHaptics,
     setQuoteTopics,
+    setQuickActionIds,
   ]);
 
   return (

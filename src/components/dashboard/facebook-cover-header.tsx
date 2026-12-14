@@ -194,7 +194,7 @@ export function FacebookCoverHeader({
     transform: [{ scale: hintScale.value }],
   }));
 
-  // Auto slide every 10 seconds between the horizontal slides only.
+  // Auto slide every 18 seconds between the horizontal slides only.
   // It pauses while the year progress page is open so the panel is not yanked away.
   useEffect(() => {
     if (verticalPage === 1 || reducedMotion) return;
@@ -206,7 +206,7 @@ export function FacebookCoverHeader({
         x: nextIndex * screenWidth,
         animated: true,
       });
-    }, 10000);
+    }, 18000);
 
     return () => clearInterval(timer);
   }, [activeIndex, autoSlideKey, screenWidth, verticalPage, reducedMotion]);

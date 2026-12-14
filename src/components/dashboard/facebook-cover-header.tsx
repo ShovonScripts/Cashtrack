@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { ImpactFeedbackStyle } from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -40,6 +40,7 @@ import { getDailyQuote, type FinancialQuote } from '@/constants/quotes';
 import { useSavedQuotes } from '@/hooks/use-saved-quotes';
 import { notify } from '@/utils/confirm';
 import { shareQuote } from '@/utils/quote-share';
+import { triggerHaptic, triggerSelectionHaptic } from '@/utils/motion';
 import { formatTemperature } from '@/utils/weather';
 import { useWeather, type WeatherStatus } from '@/hooks/use-weather';
 import { getYearProgress } from '@/utils/year-progress';
@@ -118,9 +119,7 @@ export function FacebookCoverHeader({
   const handleToggleSave = async (quote: FinancialQuote) => {
     try {
       const nowSaved = await toggleSavedQuote(quote);
-      Haptics.impactAsync(
-        nowSaved ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light,
-      ).catch(() => {});
+      triggerHaptic(nowSaved ? ImpactFeedbackStyle.Medium : ImpactFeedbackStyle.Light);
       AccessibilityInfo.announceForAccessibility(nowSaved ? 'Quote saved' : 'Removed from saved quotes');
     } catch {
       notify('Could not save', 'Your saved quotes could not be updated. Please try again.');
@@ -136,7 +135,7 @@ export function FacebookCoverHeader({
 
   const applyVerticalPage = (next: 0 | 1) => {
     setVerticalPage(next);
-    Haptics.selectionAsync().catch(() => {});
+    triggerSelectionHaptic();
     resetAutoSlide();
     AccessibilityInfo.announceForAccessibility(
       next === 1 ? 'Year progress' : 'Greeting'
@@ -254,7 +253,6 @@ export function FacebookCoverHeader({
 
     if (currentIndex !== activeIndex) {
       setActiveIndex(currentIndex);
-      if (!isProgrammatic) Haptics.selectionAsync().catch(() => {});
     }
 
     // Leaving slide 1 always returns it to the greeting so the cover never
@@ -270,7 +268,6 @@ export function FacebookCoverHeader({
     programmaticSlideRef.current = index;
     setActiveIndex(index);
     resetAutoSlide();
-    Haptics.selectionAsync().catch(() => {});
     scrollViewRef.current?.scrollTo({
       x: index * screenWidth,
       animated: true,
@@ -414,21 +411,23 @@ export function FacebookCoverHeader({
 
                   <View style={styles.balancePanel}>
                     <View style={styles.splitRow}>
-                      {/* Left Column: Total Balance */}
+                      {/* Left Column: Monthly Spent */}
                       <View style={styles.leftColumn}>
                         <View style={styles.panelTopRow}>
                           <View style={styles.panelLabelGroup}>
                             <View style={styles.panelDot} />
-                            <Text style={styles.balanceEyebrow}>TOTAL BALANCE</Text>
+                            <Text style={styles.balanceEyebrow}>
+                              SPENT ({progress.monthShortLabel.toUpperCase()})
+                            </Text>
                           </View>
                         </View>
 
                         <Text
-                          style={[styles.balanceValue, totalBalance < 0 && styles.balanceValueNegative]}
+                          style={styles.balanceValue}
                           numberOfLines={1}
                           adjustsFontSizeToFit
                           minimumFontScale={0.5}>
-                          {formatAmount(totalBalance)}
+                          {formatAmount(monthlySpent)}
                         </Text>
 
                         {showTrend && (
@@ -446,18 +445,18 @@ export function FacebookCoverHeader({
                       {/* Vertical Divider */}
                       <View style={styles.splitDivider} />
 
-                      {/* Right Column: Two smaller stacked boxes for Spent and Avg */}
+                      {/* Right Column: Two smaller stacked boxes for Total Balance and Avg */}
                       <View style={styles.rightColumn}>
                         <View style={styles.subStatBox}>
                           <Text style={styles.panelStatLabel} numberOfLines={1}>
-                            SPENT ({progress.monthShortLabel.toUpperCase()})
+                            TOTAL BALANCE
                           </Text>
                           <Text
-                            style={styles.panelStatValue}
+                            style={[styles.panelStatValue, totalBalance < 0 && styles.balanceValueNegative]}
                             numberOfLines={1}
                             adjustsFontSizeToFit
                             minimumFontScale={0.5}>
-                            {formatAmount(monthlySpent)}
+                            {formatAmount(totalBalance)}
                           </Text>
                         </View>
 
@@ -522,7 +521,7 @@ export function FacebookCoverHeader({
         <TouchableOpacity
           activeOpacity={0.92}
           onPress={() => {
-            Haptics.selectionAsync().catch(() => {});
+            triggerSelectionHaptic();
             router.push('/weather');
           }}
           accessibilityRole="button"
@@ -650,7 +649,7 @@ export function FacebookCoverHeader({
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => {
-                      Haptics.selectionAsync().catch(() => {});
+                      triggerSelectionHaptic();
                       void shareQuote(currentQuote);
                     }}
                     accessibilityRole="button"

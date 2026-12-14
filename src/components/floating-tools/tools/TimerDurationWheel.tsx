@@ -1,5 +1,5 @@
 import { useAudioPlayer } from 'expo-audio';
-import * as Haptics from 'expo-haptics';
+import { triggerSelectionHaptic } from '@/utils/motion';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -80,7 +80,7 @@ export function TimerDurationWheel({ minutes, onMinutesChange, onStart, loading 
 
       liveMinutes.set(next);
       onMinutesChange(next);
-      void Haptics.selectionAsync().catch(() => {});
+      triggerSelectionHaptic();
       // One tick per update. A single player can only sound once at a time, so
       // asking it to play several times in a row was still one tick; a fast flick
       // sends many small updates, and each of those ticks.

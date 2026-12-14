@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Card, CardDivider } from '@/components/card';
 import { ThemedText } from '@/components/themed-text';
-import { ListRow, Section, SegmentedControl } from '@/components/ui';
+import { ListRow, Section, SegmentedControl, SwitchRow } from '@/components/ui';
 import { FeatureColors, Spacing } from '@/constants/theme';
 import { usePreferences } from '@/context/expense-context';
 import { triggerHaptic } from '@/utils/motion';
@@ -19,6 +19,8 @@ export function SettingsTab() {
     firstDayOfWeek,
     setFirstDayOfWeek,
     appLockEnabled,
+    enableHaptics,
+    setEnableHaptics,
   } = usePreferences();
 
   const pick = <T,>(apply: (value: T) => void) => (value: T) => {
@@ -42,6 +44,20 @@ export function SettingsTab() {
               ]}
             />
           </Choice>
+        </Card>
+      </Section>
+
+      <Section title="Feedback">
+        <Card padded={false}>
+          <SwitchRow
+            label="Haptic feedback"
+            description="Gentle vibration on taps and actions"
+            value={enableHaptics}
+            onValueChange={(enabled) => {
+              setEnableHaptics(enabled);
+              if (enabled) triggerHaptic();
+            }}
+          />
         </Card>
       </Section>
 

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import * as Sharing from 'expo-sharing';
 import * as Print from 'expo-print';
 
@@ -16,14 +15,7 @@ import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDate, sumAmounts } from '@/utils/expense';
 import { escapeHtml } from '@/utils/html';
-
-function triggerHaptic() {
-  if (Platform.OS !== 'web') {
-    try {
-      void Haptics.selectionAsync();
-    } catch {}
-  }
-}
+import { triggerHaptic } from '@/utils/haptics';
 
 function isSameDay(a: Date, b: Date): boolean {
   return (

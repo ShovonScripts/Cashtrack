@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { ImpactFeedbackStyle, NotificationFeedbackType } from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import { MinTouchTarget, Palette, Radius, Spacing, withAlpha } from '@/constants
 import { useStopwatch, type StartAlarmResult } from '@/context/stopwatch-context';
 import { useTheme } from '@/hooks/use-theme';
 import { TimerDurationWheel } from '@/components/floating-tools/tools/TimerDurationWheel';
+import { triggerHaptic, triggerNotificationHaptic } from '@/utils/motion';
 import {
   MAX_ACTIVE_ALARMS,
   MAX_TIMER_MS,
@@ -211,7 +212,7 @@ export function QuickAlarmPanel() {
   const start = async (durationMs: number, label?: string) => {
     if (busy) return false;
     setBusy(true);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    triggerHaptic(ImpactFeedbackStyle.Medium);
     try {
       const result = await startQuickAlarm(durationMs, label);
       explain(result);
@@ -234,7 +235,7 @@ export function QuickAlarmPanel() {
 
   const saveCustom = () => {
     if (customMs === null) return;
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    triggerNotificationHaptic(NotificationFeedbackType.Success);
     saveTimer(name, customMs);
   };
 
@@ -284,7 +285,7 @@ export function QuickAlarmPanel() {
           key={alarm.id}
           alarm={alarm}
           onCancel={() => {
-            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+            triggerNotificationHaptic(NotificationFeedbackType.Warning);
             cancelQuickAlarm(alarm.id);
           }}
         />

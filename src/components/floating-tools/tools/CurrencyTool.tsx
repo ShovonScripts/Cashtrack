@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
+import { ImpactFeedbackStyle } from 'expo-haptics';
 
 import { ThemedText } from '@/components/themed-text';
 import { Elevation, FeatureColors, Palette, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { CURRENCIES, convertCurrency } from '@/constants/currency-rates';
+import { triggerHaptic } from '@/utils/motion';
 
 const POPULAR_CODES = ['USD', 'EUR', 'GBP', 'INR', 'BDT', 'JPY', 'CAD', 'AUD'];
 const RATES_STORAGE_KEY = '@cashtrack_currency_rates';
@@ -52,7 +53,7 @@ export function CurrencyTool() {
   }, []);
 
   const handleRefreshRates = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    triggerHaptic(ImpactFeedbackStyle.Medium);
     setIsUpdating(true);
     try {
       const response = await fetch('https://open.er-api.com/v6/latest/USD');
@@ -82,7 +83,7 @@ export function CurrencyTool() {
   const inverseRate = convertCurrency(1, toCode, fromCode, rates ?? undefined);
 
   const handleSwap = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    triggerHaptic(ImpactFeedbackStyle.Medium);
     const newFrom = toCode;
     const newTo = fromCode;
     setFromCode(newFrom);
@@ -107,7 +108,7 @@ export function CurrencyTool() {
               <Pressable
                 key={code}
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  triggerHaptic();
                   setFromCode(code);
                   AsyncStorage.setItem('@spendly_currency_from', code);
                   setShowFromPicker(false);
@@ -141,7 +142,7 @@ export function CurrencyTool() {
           </ThemedText>
           <Pressable
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              triggerHaptic();
               setShowFromPicker(!showFromPicker);
               setShowToPicker(false);
             }}
@@ -165,7 +166,7 @@ export function CurrencyTool() {
                 <Pressable
                   key={c.code}
                   onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    triggerHaptic();
                     setFromCode(c.code);
                     AsyncStorage.setItem('@spendly_currency_from', c.code);
                     setShowFromPicker(false);
@@ -222,7 +223,7 @@ export function CurrencyTool() {
           </ThemedText>
           <Pressable
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              triggerHaptic();
               setShowToPicker(!showToPicker);
               setShowFromPicker(false);
             }}
@@ -246,7 +247,7 @@ export function CurrencyTool() {
                 <Pressable
                   key={c.code}
                   onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    triggerHaptic();
                     setToCode(c.code);
                     AsyncStorage.setItem('@spendly_currency_to', c.code);
                     setShowToPicker(false);

@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View, ScrollView } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { ImpactFeedbackStyle, NotificationFeedbackType } from 'expo-haptics';
 
 import { ThemedText } from '@/components/themed-text';
 import { glow, Palette, Radius, Spacing } from '@/constants/theme';
@@ -8,6 +8,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useStopwatch } from '@/context/stopwatch-context';
 import { QuickAlarmPanel } from '@/components/floating-tools/tools/QuickAlarmPanel';
 import { formatClock, formatLap, lapExtremes } from '@/utils/stopwatch';
+import { triggerHaptic, triggerNotificationHaptic } from '@/utils/motion';
 
 export function StopwatchTool() {
   const theme = useTheme();
@@ -15,7 +16,7 @@ export function StopwatchTool() {
   const { bestId, worstId } = lapExtremes(laps);
 
   const handleStartPause = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    triggerHaptic(ImpactFeedbackStyle.Medium);
     if (isRunning) {
       pauseTimer();
     } else {
@@ -24,7 +25,7 @@ export function StopwatchTool() {
   };
 
   const handleLapOrReset = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    triggerHaptic();
     if (isRunning) {
       addLap();
     } else {
@@ -99,7 +100,7 @@ export function StopwatchTool() {
           {laps.length > 0 && (
             <Pressable
               onPress={() => {
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                triggerNotificationHaptic(NotificationFeedbackType.Warning);
                 clearLaps();
               }}
               accessibilityRole="button"

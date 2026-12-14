@@ -104,6 +104,7 @@ export function sanitizePreferences(value: unknown): UserPreferences {
   const appLockEnabled = typeof candidate.appLockEnabled === 'boolean' ? candidate.appLockEnabled : false;
   const showExtras = typeof candidate.showExtras === 'boolean' ? candidate.showExtras : false;
   const showLaunchQuote = typeof candidate.showLaunchQuote === 'boolean' ? candidate.showLaunchQuote : true;
+  const enableHaptics = typeof candidate.enableHaptics === 'boolean' ? candidate.enableHaptics : false;
   const quoteTopics = Array.isArray(candidate.quoteTopics)
     ? [...new Set(candidate.quoteTopics.filter(isQuoteTopic))]
     : [];
@@ -137,6 +138,7 @@ export function sanitizePreferences(value: unknown): UserPreferences {
     appLockEnabled,
     showExtras,
     showLaunchQuote,
+    enableHaptics,
     quoteTopics,
   };
 }

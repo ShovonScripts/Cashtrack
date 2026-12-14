@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { ImpactFeedbackStyle } from 'expo-haptics';
 
 import { ThemedText } from '@/components/themed-text';
 import { Brand, Elevation, FeatureColors, glow, Palette, Radius, Spacing, withAlpha } from '@/constants/theme';
@@ -14,6 +14,7 @@ import {
   toggleTodo,
 } from '@/storage/todo-storage';
 import type { TodoCategory, TodoItem, TodoPriority } from '@/types/todo';
+import { triggerHaptic } from '@/utils/motion';
 
 const PRIORITY_OPTIONS: { key: TodoPriority; label: string; color: string; icon: string }[] = [
   { key: 'high', label: 'High', color: FeatureColors.crimson, icon: 'alert-circle-outline' },
@@ -113,7 +114,7 @@ export function TodoTool({ variant = 'compact' }: TodoToolProps) {
 
   const handleAddTodo = async () => {
     if (!title.trim()) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    triggerHaptic(ImpactFeedbackStyle.Medium);
     const calculatedDue = calculateDueDate(quickDueDate);
     const newTodo: TodoItem = {
       id: `todo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -131,19 +132,19 @@ export function TodoTool({ variant = 'compact' }: TodoToolProps) {
   };
 
   const handleToggle = async (id: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    triggerHaptic();
     await toggleTodo(id);
     await refreshList();
   };
 
   const handleDelete = async (id: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    triggerHaptic();
     await deleteTodo(id);
     await refreshList();
   };
 
   const handleClearDone = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    triggerHaptic(ImpactFeedbackStyle.Medium);
     await clearCompletedTodos();
     await refreshList();
   };
@@ -258,7 +259,7 @@ export function TodoTool({ variant = 'compact' }: TodoToolProps) {
                     <Pressable
                       key={p.key}
                       onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        triggerHaptic();
                         setPriority(p.key);
                       }}
                       accessibilityRole="button"
@@ -292,7 +293,7 @@ export function TodoTool({ variant = 'compact' }: TodoToolProps) {
                     <Pressable
                       key={c.key}
                       onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        triggerHaptic();
                         setCategory(c.key);
                       }}
                       accessibilityRole="button"
@@ -326,7 +327,7 @@ export function TodoTool({ variant = 'compact' }: TodoToolProps) {
                     <Pressable
                       key={d.key}
                       onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        triggerHaptic();
                         setQuickDueDate(d.key);
                       }}
                       accessibilityRole="button"
@@ -374,7 +375,7 @@ export function TodoTool({ variant = 'compact' }: TodoToolProps) {
                 <Pressable
                   key={p.key}
                   onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    triggerHaptic();
                     setPriority(p.key);
                   }}
                   accessibilityRole="button"
@@ -399,7 +400,7 @@ export function TodoTool({ variant = 'compact' }: TodoToolProps) {
                 <Pressable
                   key={c.key}
                   onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    triggerHaptic();
                     setCategory(c.key);
                   }}
                   accessibilityRole="button"
@@ -424,7 +425,7 @@ export function TodoTool({ variant = 'compact' }: TodoToolProps) {
                 <Pressable
                   key={d.key}
                   onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    triggerHaptic();
                     setQuickDueDate(d.key);
                   }}
                   accessibilityRole="button"
@@ -455,7 +456,7 @@ export function TodoTool({ variant = 'compact' }: TodoToolProps) {
             <Pressable
               key={f}
               onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                triggerHaptic();
                 setFilter(f);
               }}
               accessibilityRole="button"

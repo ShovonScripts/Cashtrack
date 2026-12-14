@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, Platform } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 
 import { Card } from '@/components/card';
 import { ThemedText } from '@/components/themed-text';
@@ -12,14 +11,7 @@ import { usePreferences } from '@/context/expense-context';
 import { useTheme } from '@/hooks/use-theme';
 import { withAlpha } from '@/utils/color';
 import { getReminderRemainingAmount } from '@/utils/reminder-payment';
-
-function triggerHaptic() {
-  if (Platform.OS !== 'web') {
-    try {
-      void Haptics.selectionAsync();
-    } catch {}
-  }
-}
+import { triggerHaptic } from '@/utils/haptics';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 

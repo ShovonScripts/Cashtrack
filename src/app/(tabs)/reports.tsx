@@ -5,7 +5,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
-import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Card } from '@/components/card';
@@ -24,14 +23,7 @@ import { buildMonthlyReportHtml } from '@/utils/monthly-report';
 import { generateCsvReport } from '@/utils/csv';
 import { compareMonths } from '@/utils/month-comparison';
 import type { Expense } from '@/types/expense';
-
-function triggerHaptic() {
-  if (Platform.OS !== 'web') {
-    try {
-      void Haptics.selectionAsync();
-    } catch {}
-  }
-}
+import { triggerHaptic } from '@/utils/haptics';
 
 function sameMonth(first: Date, second: Date) {
   return first.getFullYear() === second.getFullYear() && first.getMonth() === second.getMonth();

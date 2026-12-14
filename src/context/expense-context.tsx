@@ -42,6 +42,7 @@ import {
 import { ResetRegistry } from '../utils/reset-registry.ts';
 import { clearRestoreJournal } from '@/storage/restore-journal';
 import { clearStoresInSafeOrder } from '@/utils/reset-stores';
+import { setHapticsEnabled } from '@/utils/haptics';
 
 let NotificationsModule: any = null;
 if (Platform.OS !== 'web') {
@@ -156,6 +157,8 @@ type PreferencesContextValue = {
   setShowExtras: (enabled: boolean) => void;
   showLaunchQuote: boolean;
   setShowLaunchQuote: (enabled: boolean) => void;
+  enableHaptics: boolean;
+  setEnableHaptics: (enabled: boolean) => void;
   /** Topics the daily quote is picked from. Empty means every topic. */
   quoteTopics: readonly QuoteTopic[];
   setQuoteTopics: (topics: QuoteTopic[]) => void;
@@ -301,6 +304,7 @@ export function ExpenseProvider({ children }: { children: ReactNode }) {
 
       expensesRef.current = initialExpenses;
       preferencesRef.current = initialPreferences;
+      setHapticsEnabled(initialPreferences.enableHaptics ?? false);
       dispatch({ type: 'HYDRATE', expenses: initialExpenses });
       setPreferences(initialPreferences);
       lastSavedExpensesRef.current = JSON.stringify(savedExpenses ?? []);
@@ -629,6 +633,11 @@ export function ExpenseProvider({ children }: { children: ReactNode }) {
     setPreferences((current) => ({ ...current, showLaunchQuote: enabled }));
   }, []);
 
+  const setEnableHaptics = useCallback((enabled: boolean) => {
+    setHapticsEnabled(enabled);
+    setPreferences((current) => ({ ...current, enableHaptics: enabled }));
+  }, []);
+
   const setQuoteTopics = useCallback((topics: QuoteTopic[]) => {
     setPreferences((current) => ({ ...current, quoteTopics: [...new Set(topics)] }));
   }, []);
@@ -783,6 +792,8 @@ export function ExpenseProvider({ children }: { children: ReactNode }) {
     setShowExtras,
     showLaunchQuote: preferences.showLaunchQuote ?? true,
     setShowLaunchQuote,
+    enableHaptics: preferences.enableHaptics ?? false,
+    setEnableHaptics,
     quoteTopics: preferences.quoteTopics ?? NO_QUOTE_TOPICS,
     setQuoteTopics,
   }), [
@@ -813,6 +824,7 @@ export function ExpenseProvider({ children }: { children: ReactNode }) {
     setAppLockEnabled,
     setShowExtras,
     setShowLaunchQuote,
+    setEnableHaptics,
     setQuoteTopics,
   ]);
 

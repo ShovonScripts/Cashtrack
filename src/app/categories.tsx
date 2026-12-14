@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View, Platform } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 
 import { Card, CardDivider } from '@/components/card';
 import { ThemedText } from '@/components/themed-text';
@@ -10,14 +9,7 @@ import { useExpenses, usePreferences } from '@/context/expense-context';
 import { getCategoryColor, ICON_PACK } from '@/constants/categories';
 import { Brand, glow, Palette, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-
-function triggerHaptic() {
-  if (Platform.OS !== 'web') {
-    try {
-      void Haptics.selectionAsync();
-    } catch {}
-  }
-}
+import { triggerHaptic } from '@/utils/haptics';
 
 export default function CategoriesScreen() {
   const theme = useTheme();

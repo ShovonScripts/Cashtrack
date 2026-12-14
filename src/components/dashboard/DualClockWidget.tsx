@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View, Platform, Text } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View, Text } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
 
 import { ThemedText } from '@/components/themed-text';
 import { FeatureColors, Palette, Radius, Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTheme, useIsDark } from '@/hooks/use-theme';
 import { WORLD_CITIES, WorldCity, getFormattedTimeForZone } from '@/constants/world-timezones';
+import { triggerHaptic } from '@/utils/motion';
 
 const CLOCK_1_KEY = '@cashtrack_banner_clock_1';
 const CLOCK_2_KEY = '@cashtrack_banner_clock_2';
@@ -83,7 +83,7 @@ export function DualClockWidget({ variant = 'default', readOnly = false }: DualC
   const now = useNow(1000);
 
   const openPicker = (slot: 1 | 2) => {
-    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    triggerHaptic();
     setActiveSlot(slot);
     setPickerModalVisible(true);
   };
@@ -93,9 +93,7 @@ export function DualClockWidget({ variant = 'default', readOnly = false }: DualC
   };
 
   const handleSelectCity = async (city: WorldCity) => {
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
+    triggerHaptic();
     await saveClockCity(activeSlot, city.id);
     closePicker();
   };

@@ -1,8 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { SectionList, Pressable, StyleSheet, View, Platform } from 'react-native';
+import { SectionList, Pressable, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryChips, type CategoryFilter } from '@/components/category-chips';
@@ -17,14 +16,7 @@ import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { filterExpenses, sortByDateDesc, sumAmounts } from '@/utils/expense';
 import type { Expense } from '@/types/expense';
-
-function triggerHaptic() {
-  if (Platform.OS !== 'web') {
-    try {
-      void Haptics.selectionAsync();
-    } catch {}
-  }
-}
+import { triggerHaptic } from '@/utils/haptics';
 
 type ExpenseSection = {
   title: string;

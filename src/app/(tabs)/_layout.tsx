@@ -1,19 +1,13 @@
 import { useState } from 'react';
 import { Tabs } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { QuickAddModal } from '@/components/quick-add-modal';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
 import { Brand, Elevation, glow, Radius } from '@/constants/theme';
-
-function triggerHaptic() {
-  if (Platform.OS !== 'web') {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }
-}
+import { triggerHaptic } from '@/utils/motion';
 
 export default function TabLayout() {
   const theme = useTheme();

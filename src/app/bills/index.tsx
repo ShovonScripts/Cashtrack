@@ -1,8 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, Platform } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 
 import { Card, CardDivider } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
@@ -16,16 +15,9 @@ import { Brand, Radius, Spacing, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDate } from '@/utils/expense';
 import { confirmAction, confirmDelete, notify } from '@/utils/confirm';
+import { triggerHaptic } from '@/utils/haptics';
 
 type FilterTab = 'all' | 'due_today' | 'overdue' | 'upcoming' | 'paid';
-
-function triggerHaptic() {
-  if (Platform.OS !== 'web') {
-    try {
-      void Haptics.selectionAsync();
-    } catch {}
-  }
-}
 
 function getReminderCategoryIcon(category: string): keyof typeof MaterialCommunityIcons.glyphMap {
   switch (category) {

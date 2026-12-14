@@ -1,8 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Card } from '@/components/card';
@@ -11,12 +10,7 @@ import { Palette, Radius, Spacing } from '@/constants/theme';
 import { useAppLock } from '@/context/app-lock-context';
 import { useTheme } from '@/hooks/use-theme';
 import { APP_LOCK_BACKGROUND_TIMEOUT_MS } from '@/utils/app-lock';
-
-function triggerHaptic() {
-  if (Platform.OS !== 'web') {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }
-}
+import { triggerHaptic } from '@/utils/motion';
 
 const SECURITY_NOTES = [
   { icon: 'cellphone-lock', title: 'Locks on launch', copy: 'CashTrack asks for your device security every time it starts.' },

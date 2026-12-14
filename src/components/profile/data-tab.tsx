@@ -1,5 +1,5 @@
 import { File, Paths } from 'expo-file-system';
-import * as Haptics from 'expo-haptics';
+import { NotificationFeedbackType } from 'expo-haptics';
 import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
@@ -21,7 +21,7 @@ import { BACKUP_MIME_TYPE, createBackup, pickBackupFile, restoreBackup } from '@
 import { BackupParseError, parseBackup } from '@/utils/backup';
 import { confirmAction, notify } from '@/utils/confirm';
 import { generateCsvReport } from '@/utils/csv';
-import { triggerHaptic } from '@/utils/motion';
+import { triggerHaptic, triggerNotificationHaptic } from '@/utils/motion';
 import { RestoreRollbackError } from '@/utils/restore-rollback';
 
 /** Saves text as a file: a download on the web, the share sheet on phones. */
@@ -137,7 +137,7 @@ export function DataTab({ onErased, onReplayWalkthrough }: DataTabProps) {
         try {
           const result = await restoreBackup(backupText);
           reloadEverything();
-          if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          triggerNotificationHaptic(NotificationFeedbackType.Success);
           notify(
             'Backup restored',
             `${result.counts.expenses} expenses, ${result.counts.income} income entries, ${result.counts.goals} pots and ${result.counts.reminders} bills were restored.`,
@@ -172,7 +172,7 @@ export function DataTab({ onErased, onReplayWalkthrough }: DataTabProps) {
             try {
               await resetAllData();
               onErased();
-              if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+              triggerNotificationHaptic(NotificationFeedbackType.Warning);
               notify('Data erased', 'CashTrack has been reset to a fresh start.');
             } catch {
               notify('Erase failed', 'Could not erase all data. Please try again.');

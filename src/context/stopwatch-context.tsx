@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
+import { triggerNotificationHaptic } from '@/utils/motion';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
@@ -287,11 +287,11 @@ export function StopwatchProvider({ children }: { children: React.ReactNode }) {
       if (usesAlarmPopup) {
         // The native alarm rings and pops up on its own; just show it as ringing.
         if (AppState.currentState === 'active') {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          triggerNotificationHaptic();
           setRingingIds((prev) => [...new Set([...prev, ...fresh.map((alarm) => alarm.id)])]);
         }
       } else if (AppState.currentState === 'active') {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        triggerNotificationHaptic();
         setRingingIds((prev) => [...prev, ...fresh.map((alarm) => alarm.id)]);
         // The in-app ring takes over from the system notification.
         for (const alarm of fresh) void cancelQuickAlarmAsync(alarm.id);

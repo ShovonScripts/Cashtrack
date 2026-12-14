@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View, ScrollView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { NotificationFeedbackType } from 'expo-haptics';
 
 import { ThemedText } from '@/components/themed-text';
 import { Palette, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { triggerHaptic, triggerNotificationHaptic } from '@/utils/motion';
 
 const HISTORY_KEY = '@spendly_calc_history';
 
@@ -38,7 +39,7 @@ export function CalculatorTool() {
   };
 
   const handlePress = async (val: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    triggerHaptic();
     if (val === 'C') {
       setExpression('0');
       setResult('0');
@@ -75,7 +76,7 @@ export function CalculatorTool() {
   };
 
   const handleClearHistory = async () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    triggerNotificationHaptic(NotificationFeedbackType.Warning);
     await saveHistory([]);
   };
 
@@ -174,7 +175,7 @@ export function CalculatorTool() {
               <Pressable
                 key={idx}
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  triggerHaptic();
                   setExpression(item.expression);
                   setResult(item.result);
                 }}

@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import * as Haptics from 'expo-haptics';
+import { ImpactFeedbackStyle } from 'expo-haptics';
 import { router, usePathname } from 'expo-router';
 
 import { ThemedText } from '@/components/themed-text';
@@ -14,6 +14,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useStopwatch } from '@/context/stopwatch-context';
 import { ToolsMenuModal } from './ToolsMenuModal';
 import { Elevation, Palette } from '@/constants/theme';
+import { triggerHaptic } from '@/utils/motion';
 
 const BUTTON_SIZE = 48;
 /** The stopwatch half of the capsule, beside the tools button while it runs. */
@@ -129,7 +130,7 @@ function FloatingToolsButtonInner() {
   };
 
   const openTools = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    triggerHaptic(ImpactFeedbackStyle.Medium);
     setIsInteracting(true);
     setModalVisible(true);
   };
@@ -137,7 +138,7 @@ function FloatingToolsButtonInner() {
   const pathname = usePathname();
 
   const openStopwatch = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    triggerHaptic(ImpactFeedbackStyle.Medium);
     // Already there: pushing again would stack a second copy to back out of.
     if (pathname !== '/stopwatch') router.push('/stopwatch');
   };

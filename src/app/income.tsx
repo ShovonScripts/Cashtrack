@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
@@ -17,6 +16,7 @@ import { withAlpha } from '@/utils/color';
 import { confirmAction } from '@/utils/confirm';
 import { formatDate } from '@/utils/expense';
 import { sumMoney } from '@/utils/money';
+import { triggerNotificationHaptic, triggerSelectionHaptic } from '@/utils/motion';
 import type { IncomeRecord } from '@/types/income';
 import type { RecurringFrequency } from '@/types/expense';
 
@@ -48,7 +48,7 @@ export default function IncomeScreen() {
     setIsRecurring(Boolean(item.isRecurring));
     setRecurringFrequency(item.recurringFrequency || 'monthly');
     setMessage('');
-    Haptics.selectionAsync().catch(() => {});
+    triggerSelectionHaptic();
   };
 
   const handleCancelEdit = () => {
@@ -95,7 +95,7 @@ export default function IncomeScreen() {
       setNote('');
       setDate(new Date());
       setIsRecurring(false);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      triggerNotificationHaptic();
     } catch {
       setMessage('Could not save income. Please try again.');
     } finally {

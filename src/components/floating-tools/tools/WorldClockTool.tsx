@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View, Pressable, Modal, ScrollView, TextInput, Platform } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Haptics from 'expo-haptics';
+import { ImpactFeedbackStyle } from 'expo-haptics';
 import { GlassView } from 'expo-glass-effect';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -16,6 +16,7 @@ import { WORLD_CITIES, WorldCity, getFormattedTimeForZone } from '@/constants/wo
 import { CITY_PHOTO_HEADERS, getCityPhoto } from '@/constants/city-photos';
 import { getTimeDifference } from '@/utils/world-clock';
 import { LocalTimeCard } from '@/components/world-clock/local-time-card';
+import { triggerHaptic } from '@/utils/motion';
 
 const CUSTOM_CLOCKS_KEY = '@cashtrack_user_world_clocks';
 const DEFAULT_SELECTED_IDS = ['nyc', 'london', 'tokyo', 'sydney', 'dubai', 'paris'];
@@ -171,7 +172,7 @@ export function WorldClockTool() {
   const handleAddCity = async (city: WorldCity) => {
     if (selectedCityIds.includes(city.id)) return;
     if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      triggerHaptic();
     }
     const updated = [...selectedCityIds, city.id];
     await saveSelectedIds(updated);
@@ -179,7 +180,7 @@ export function WorldClockTool() {
 
   const handleRemoveCity = async (cityId: string) => {
     if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      triggerHaptic(ImpactFeedbackStyle.Medium);
     }
     const updated = selectedCityIds.filter((id) => id !== cityId);
     await saveSelectedIds(updated);
@@ -216,7 +217,7 @@ export function WorldClockTool() {
         </View>
         <Pressable
           onPress={() => {
-            if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            if (Platform.OS !== 'web') triggerHaptic();
             setModalVisible(true);
           }}
           accessibilityRole="button"

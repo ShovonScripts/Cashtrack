@@ -43,6 +43,8 @@ export type UserPreferences = {
   showExtras?: boolean;
   /** Shows a motivational quote screen each time the app is opened. On by default. */
   showLaunchQuote?: boolean;
+  /** Gentle tactile feedback on taps and actions. Off by default. */
+  enableHaptics?: boolean;
   /** Topics the daily quote is picked from. Empty means every topic. */
   quoteTopics?: QuoteTopic[];
 };
@@ -69,6 +71,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   appLockEnabled: false,
   showExtras: false,
   showLaunchQuote: true,
+  enableHaptics: false,
   quoteTopics: [],
 };
 

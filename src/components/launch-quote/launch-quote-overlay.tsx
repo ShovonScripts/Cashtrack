@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { ImpactFeedbackStyle } from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef } from 'react';
@@ -36,6 +36,7 @@ import { CountdownCard, countdownSentence, YearProgressFooter } from '@/componen
 import { useSavedQuotes } from '@/hooks/use-saved-quotes';
 import { notify } from '@/utils/confirm';
 import { shareQuote } from '@/utils/quote-share';
+import { triggerHaptic, triggerSelectionHaptic } from '@/utils/motion';
 import { formatCountdownLeft, type GreetingPeriod, type YearProgress } from '@/utils/year-progress';
 
 /** Taps this soon after the screen appears are ignored, so a stray touch from launching the app does not skip it. */
@@ -97,11 +98,7 @@ export function LaunchQuoteOverlay({ quote, greeting, dateLabel, period, progres
   const handleToggleSave = async () => {
     try {
       const nowSaved = await toggle(quote);
-      if (Platform.OS !== 'web') {
-        void Haptics.impactAsync(
-          nowSaved ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light,
-        ).catch(() => {});
-      }
+      triggerHaptic(nowSaved ? ImpactFeedbackStyle.Medium : ImpactFeedbackStyle.Light);
       AccessibilityInfo.announceForAccessibility(nowSaved ? 'Quote saved' : 'Removed from saved quotes');
     } catch {
       notify('Could not save', 'Your saved quotes could not be updated. Please try again.');
@@ -113,9 +110,7 @@ export function LaunchQuoteOverlay({ quote, greeting, dateLabel, period, progres
   const handleContinue = () => {
     if (continued.current || !tapReady.current) return;
     continued.current = true;
-    if (Platform.OS !== 'web') {
-      void Haptics.selectionAsync().catch(() => {});
-    }
+    triggerSelectionHaptic();
     onContinue();
   };
 

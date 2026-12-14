@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View, Platform } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 
 import { Card } from '@/components/card';
 import { CategoryIcon } from '@/components/category-icon';
@@ -15,14 +14,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { getBudgetInsights, getCategoryMonthlySpend, getSmartFinancialIntelligence, type BudgetInsight } from '@/utils/advisor';
 import { calculateMonthlyCashFlow } from '@/utils/income';
 import { sumAmounts } from '@/utils/expense';
-
-function triggerHaptic() {
-  if (Platform.OS !== 'web') {
-    try {
-      void Haptics.selectionAsync();
-    } catch {}
-  }
-}
+import { triggerHaptic } from '@/utils/haptics';
 
 export default function AdvisorScreen() {
   const theme = useTheme();

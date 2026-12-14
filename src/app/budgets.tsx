@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, TextInput, View, Platform } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 
 import { BudgetMeter } from '@/components/budget-meter';
 import { Card } from '@/components/card';
@@ -18,14 +17,7 @@ import { getBudgetInsights } from '@/utils/advisor';
 import { getBudgetStatus } from '@/utils/budget-status';
 import { registerForBudgetNotificationsAsync } from '@/utils/notifications';
 import { sumMoney } from '@/utils/money';
-
-function triggerHaptic() {
-  if (Platform.OS !== 'web') {
-    try {
-      void Haptics.selectionAsync();
-    } catch {}
-  }
-}
+import { triggerHaptic } from '@/utils/haptics';
 
 export default function BudgetsScreen() {
   const theme = useTheme();

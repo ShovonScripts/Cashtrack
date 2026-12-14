@@ -3,7 +3,8 @@ import { Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import * as Haptics from 'expo-haptics';
+import { triggerHaptic, triggerNotificationHaptic } from '@/utils/motion';
+import { NotificationFeedbackType } from 'expo-haptics';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -120,7 +121,7 @@ export function NotesTool() {
 
   const handleCopy = async () => {
     if (!note.trim()) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    triggerHaptic();
     await Clipboard.setStringAsync(note);
     setActionFeedback('Copied!');
     if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
@@ -129,7 +130,7 @@ export function NotesTool() {
 
   const handleClear = async () => {
     if (!note) return;
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    triggerNotificationHaptic(NotificationFeedbackType.Warning);
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     versionRef.current += 1;
     dirtyRef.current = false;
@@ -149,7 +150,7 @@ export function NotesTool() {
 
   const handleShare = async () => {
     if (!note.trim()) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    triggerHaptic();
     try {
       await Share.share({
         message: note,

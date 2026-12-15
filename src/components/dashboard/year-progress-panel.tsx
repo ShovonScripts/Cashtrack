@@ -14,7 +14,7 @@ import {
   countdownSentence,
   YearProgressFooter,
 } from '@/components/launch-quote/countdown-tiles';
-import { LaunchQuoteColors, Palette, Radius, Spacing, Typography } from '@/constants/theme';
+import { LaunchQuoteColors, Palette, Radius, Typography } from '@/constants/theme';
 import type { YearProgress } from '@/utils/year-progress';
 import { COUNTDOWN_MODES, formatCountdownLeft } from '@/utils/year-progress';
 

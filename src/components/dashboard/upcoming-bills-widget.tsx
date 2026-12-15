@@ -2,8 +2,9 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Card } from '@/components/card';
+import { SummaryHeroCard } from '@/components/dashboard/summary-hero-card';
 import { ThemedText } from '@/components/themed-text';
-import { Brand, FeatureColors, glow, Palette, Radius, Spacing, withAlpha } from '@/constants/theme';
+import { FeatureColors, Radius, Spacing, withAlpha } from '@/constants/theme';
 import { useFinancialReminders } from '@/context/financial-reminders-context';
 import { useTheme } from '@/hooks/use-theme';
 import { getReminderRemainingAmount } from '@/utils/reminder-payment';
@@ -72,87 +73,49 @@ export function UpcomingBillsWidget({ formatAmount }: { formatAmount: (amount: n
 
   const safeFormat = (amt: number | null) => (amt !== null ? formatAmount(amt) : 'Variable');
 
+  const nextDueShort = nextReminder
+    ? nextReminder.daysUntilDue < 0
+      ? `${Math.abs(nextReminder.daysUntilDue)}d overdue`
+      : nextReminder.daysUntilDue === 0
+        ? 'Due today'
+        : `In ${nextReminder.daysUntilDue}d`
+    : null;
+
+  const heroChips = nextReminder
+    ? [
+        {
+          label: `Next: ${nextReminder.title} · ${nextDueShort}`,
+          tone: nextReminder.daysUntilDue < 0 ? ('negative' as const) : ('info' as const),
+        },
+        ...(overdueCount > 0
+          ? [{ label: `${overdueCount} overdue`, tone: 'negative' as const }]
+          : []),
+      ]
+    : [{ label: 'All caught up', tone: 'positive' as const }];
+
+  const heroPill =
+    activeReminders.length > 0
+      ? `${activeReminders.length} due`
+      : 'Caught up';
+
   return (
     <View style={styles.billsWidgetContainer}>
-      {/* SECTION 1: GLASSMOURPHIC SUMMARY HERO BANNER (TOP) */}
-      <View style={[styles.billsHeroCard, overdueCount > 0 && styles.billsHeroCardAlert]}>
-        <View pointerEvents="none" style={styles.heroOrbLarge} />
-        <View pointerEvents="none" style={styles.heroOrbSmall} />
-
-        <View style={styles.billsHeroContent}>
-          {/* Top Eyebrow & View All Link */}
-          <View style={styles.billsHeroHeader}>
-            <View style={styles.billsHeroTitleGroup}>
-              <MaterialCommunityIcons name="calendar-clock" size={18} color={Brand.bright} />
-              <Text style={styles.billsHeroEyebrow}>BILLS & REMINDERS</Text>
-            </View>
-
-            <Pressable
-              onPress={() => {
-                triggerHaptic();
-                router.push('/bills');
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="View all bills and reminders"
-              hitSlop={8}
-              style={({ pressed }) => [styles.viewAllGlassLink, pressed && styles.pressed]}>
-              <Text style={styles.viewAllGlassText}>View all →</Text>
-            </Pressable>
-          </View>
-
-          {/* Hero Total Due & Overdue Alert Row */}
-          <View style={styles.billsHeroMetrics}>
-            <View style={styles.heroTotalRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.heroTotalLabel}>TOTAL AMOUNT DUE</Text>
-                <Text style={styles.heroTotalValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
-                  {formatAmount(totalAmountDue)}
-                </Text>
-              </View>
-              {overdueCount > 0 && (
-                <View style={styles.overdueGlassPill}>
-                  <Text style={styles.overdueGlassText}>🚨 {overdueCount} OVERDUE</Text>
-                </View>
-              )}
-            </View>
-
-            {nextReminder ? (
-              <View style={styles.nextDueRow}>
-                <MaterialCommunityIcons name="clock-outline" size={14} color="rgba(255,255,255,0.85)" />
-                <Text style={styles.nextDueText} numberOfLines={1}>
-                  Next: <Text style={{ fontWeight: '800', color: Palette.white }}>{nextReminder.title}</Text> · {
-                    nextReminder.daysUntilDue < 0
-                      ? `🚨 ${Math.abs(nextReminder.daysUntilDue)}d overdue`
-                      : nextReminder.daysUntilDue === 0
-                        ? 'Due today'
-                        : `In ${nextReminder.daysUntilDue} day${nextReminder.daysUntilDue === 1 ? '' : 's'}`
-                  }
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.nextDueRow}>
-                <MaterialCommunityIcons name="check-circle-outline" size={14} color={FeatureColors.mint} />
-                <Text style={styles.nextDueText}>All upcoming bills caught up!</Text>
-              </View>
-            )}
-          </View>
-
-          {/* Subscriptions Hub Glass Bar */}
-          <Pressable
-            onPress={() => {
-              triggerHaptic();
-              router.push('/subscriptions');
-            }}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.subHubGlassBar, pressed && styles.pressed]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <MaterialCommunityIcons name="repeat" size={16} color={Brand.bright} />
-              <Text style={styles.subHubGlassText}>Subscriptions & Recurring Hub</Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={18} color="rgba(255,255,255,0.7)" />
-          </Pressable>
-        </View>
-      </View>
+      {/* SECTION 1: UNIFIED HERO CARD (MATCHES COST SUMMARY & MONEY SNAPSHOT) */}
+      <SummaryHeroCard
+        title="BILLS & REMINDERS"
+        pill={heroPill}
+        amount={totalAmountDue}
+        formatAmount={formatAmount}
+        chips={heroChips}
+        onPress={() => router.push('/bills')}
+        accessibilityLabel={`Bills and reminders. Total due ${formatAmount(totalAmountDue)}. ${
+          nextReminder ? `Next ${nextReminder.title} ${nextDueShort}.` : 'All upcoming bills caught up.'
+        }${overdueCount > 0 ? ` ${overdueCount} overdue.` : ''}`}
+        accessibilityHint="Opens all bills and reminders"
+        actionLabel="Subscriptions & Recurring Hub"
+        actionIcon="repeat"
+        onActionPress={() => router.push('/subscriptions')}
+      />
 
       {/* SECTION 2: INTERACTIVE CATEGORIZED PAYMENT FEED (BOTTOM) */}
       <View style={styles.billsFeedSection}>
@@ -267,140 +230,8 @@ const styles = StyleSheet.create({
   billsWidgetContainer: {
     gap: Spacing.three,
   },
-  billsHeroCard: {
-    backgroundColor: Brand.deep,
-    borderRadius: Radius.xlarge,
-    padding: Spacing.four,
-    position: 'relative',
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
-    boxShadow: glow(Brand.deep),
-  },
-  billsHeroCardAlert: {
-    borderColor: 'rgba(225, 29, 72, 0.45)',
-  },
-  heroOrbLarge: {
-    position: 'absolute',
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    right: -70,
-    top: -80,
-    backgroundColor: 'rgba(139, 123, 255, 0.22)',
-  },
-  heroOrbSmall: {
-    position: 'absolute',
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    left: -40,
-    bottom: -50,
-    backgroundColor: 'rgba(20, 231, 253, 0.2)',
-  },
-  billsHeroContent: {
-    gap: Spacing.three,
-    zIndex: 2,
-  },
-  billsHeroHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-  },
-  billsHeroTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  billsHeroEyebrow: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  viewAllGlassLink: {
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radius.pill,
-  },
   pressed: {
     opacity: 0.75,
-  },
-  viewAllGlassText: {
-    color: Palette.white,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  billsHeroMetrics: {
-    gap: Spacing.one,
-  },
-  heroTotalRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-  },
-  heroTotalLabel: {
-    color: 'rgba(255, 255, 255, 0.72)',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  heroTotalValue: {
-    color: Palette.white,
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-    marginVertical: 2,
-  },
-  overdueGlassPill: {
-    backgroundColor: 'rgba(225, 29, 72, 0.25)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(225, 29, 72, 0.5)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.pill,
-  },
-  overdueGlassText: {
-    color: '#FFD1D1',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  nextDueRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radius.medium,
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-  },
-  nextDueText: {
-    color: 'rgba(255, 255, 255, 0.9)',
-    fontSize: 12,
-    fontWeight: '600',
-    flexShrink: 1,
-  },
-  subHubGlassBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    paddingHorizontal: Spacing.three,
-    height: 44,
-    borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-  },
-  subHubGlassText: {
-    color: Palette.white,
-    fontSize: 12,
-    fontWeight: '700',
   },
   billsFeedSection: {
     gap: Spacing.two,

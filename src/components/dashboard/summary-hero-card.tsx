@@ -45,6 +45,7 @@ type SummaryHeroCardProps = {
   accessibilityLabel: string;
   accessibilityHint: string;
   actionLabel: string;
+  actionIcon?: keyof typeof MaterialCommunityIcons.glyphMap;
   onActionPress: () => void;
 };
 
@@ -71,6 +72,7 @@ export function SummaryHeroCard({
   accessibilityLabel,
   accessibilityHint,
   actionLabel,
+  actionIcon = 'plus',
   onActionPress,
 }: SummaryHeroCardProps) {
   const theme = useTheme();
@@ -132,8 +134,8 @@ export function SummaryHeroCard({
           accessibilityLabel={actionLabel}
           style={({ pressed }) => [styles.actionTouchArea, pressed && styles.actionPressed]}>
           <View style={styles.addButton}>
-            <MaterialCommunityIcons name="plus" size={16} color={Brand.deep} />
-            <ThemedText type="defaultBold" style={styles.addButtonText}>
+            <MaterialCommunityIcons name={actionIcon} size={16} color={Brand.deep} />
+            <ThemedText type="defaultBold" style={styles.addButtonText} numberOfLines={1}>
               {actionLabel}
             </ThemedText>
           </View>

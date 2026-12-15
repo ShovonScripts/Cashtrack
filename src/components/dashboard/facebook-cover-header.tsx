@@ -32,7 +32,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
-import { Brand, Elevation, FeatureColors, glow, OnPhotoColors, Palette, Radius, Spacing, Typography } from '@/constants/theme';
+import { Brand, Elevation, FeatureColors, glow, LaunchQuoteColors, OnPhotoColors, Palette, Radius, Spacing, Typography } from '@/constants/theme';
 import { useExpenses, usePreferences } from '@/context/expense-context';
 import type { UserProfile } from '@/types/preferences';
 import { getCoverSource } from '@/constants/cover-presets';
@@ -44,7 +44,6 @@ import { triggerHaptic, triggerSelectionHaptic } from '@/utils/motion';
 import { formatTemperature } from '@/utils/weather';
 import { useWeather, type WeatherStatus } from '@/hooks/use-weather';
 import { getYearProgress } from '@/utils/year-progress';
-import { getMonthlySpendTotals } from '@/utils/monthly-spend';
 import { AnimatedWeather } from '@/components/animated-weather';
 import { WeatherBackground } from '@/components/weather-background';
 import { DualClockWidget } from '@/components/dashboard/DualClockWidget';
@@ -106,10 +105,6 @@ export function FacebookCoverHeader({
   const reducedMotion = useReducedMotion();
   const now = useNow(60_000);
   const progress = getYearProgress(now, firstDayOfWeek);
-  const monthlySpend = useMemo(
-    () => getMonthlySpendTotals(expenses, progress.year),
-    [expenses, progress.year]
-  );
 
   // Shared live reading; null until it arrives. Never replaced with sample numbers.
   const { data: weather, status: weatherStatus } = useWeather();
@@ -187,7 +182,7 @@ export function FacebookCoverHeader({
   }));
 
   const scrimBoostStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(translateY.value, [-HERO_HEIGHT, 0], [0.22, 0], Extrapolation.CLAMP),
+    opacity: interpolate(translateY.value, [-HERO_HEIGHT, 0], [0.66, 0], Extrapolation.CLAMP),
   }));
 
   const hintStyle = useAnimatedStyle(() => ({
@@ -480,8 +475,6 @@ export function FacebookCoverHeader({
               <Animated.View style={[styles.panelPage, pageBContentStyle]}>
                 <YearProgressPanel
                   progress={progress}
-                  monthlySpend={monthlySpend}
-                  formatAmount={formatAmount}
                   height={HERO_HEIGHT}
                   topPadding={topPadding}
                   hidden={verticalPage !== 1}
@@ -720,7 +713,7 @@ const styles = StyleSheet.create({
     resizeMode: 'cover',
   },
   scrimBoost: {
-    backgroundColor: '#000000',
+    backgroundColor: LaunchQuoteColors.base,
   },
   verticalTrack: {
     position: 'absolute',

@@ -31,6 +31,10 @@ type CountdownCardProps = {
   startDelay?: number;
   /** Short phones: smaller tiles and no year bar, so the quote below still fits. */
   compact?: boolean;
+  /** Pause the blinking colon when the card is off-screen. */
+  paused?: boolean;
+  /** Deeper frosted glass when rendered over a user cover photo. */
+  surface?: 'launch' | 'cover';
 };
 
 function plural(count: number, one: string, many: string) {
@@ -51,14 +55,20 @@ export function countdownSentence(progress: YearProgress): string {
  * progress bar underneath. Read out by the parent button, so it is hidden from
  * screen readers here.
  */
-export function CountdownCard({ progress, startDelay = 0, compact = false }: CountdownCardProps) {
+export function CountdownCard({
+  progress,
+  startDelay = 0,
+  compact = false,
+  paused = false,
+  surface = 'launch',
+}: CountdownCardProps) {
   const reducedMotion = useReducedMotion();
   const colonOpacity = useSharedValue(1);
   const animate = !reducedMotion;
 
-  // Watch colon: a slow one-second blink, dropped with Reduce Motion.
+  // Watch colon: a slow one-second blink, dropped with Reduce Motion or while off-screen.
   useEffect(() => {
-    if (reducedMotion) {
+    if (reducedMotion || paused) {
       cancelAnimation(colonOpacity);
       colonOpacity.value = 1;
       return;
@@ -69,7 +79,7 @@ export function CountdownCard({ progress, startDelay = 0, compact = false }: Cou
       false
     );
     return () => cancelAnimation(colonOpacity);
-  }, [reducedMotion, colonOpacity]);
+  }, [reducedMotion, paused, colonOpacity]);
 
   const colonStyle = useAnimatedStyle(() => ({ opacity: colonOpacity.value }));
 
@@ -77,7 +87,7 @@ export function CountdownCard({ progress, startDelay = 0, compact = false }: Cou
     <View
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      style={styles.card}>
+      style={[styles.card, surface === 'cover' && styles.cardCover]}>
       {/* Card header */}
       <View style={styles.header}>
         <View style={styles.headerTitle}>
@@ -94,8 +104,8 @@ export function CountdownCard({ progress, startDelay = 0, compact = false }: Cou
       {/* Tiles */}
       <View style={styles.tilesLayout}>
         <TileGroup title={progress.monthLabel.toUpperCase()}>
-          <FlipTile value={progress.daysLeftInMonth} digits={2} caption="DAYS" delay={startDelay} animate={animate} compact={compact} />
-          <FlipTile value={progress.weeksLeftInMonth} digits={2} caption="WEEKS" delay={startDelay + FLIP_STAGGER_MS} animate={animate} compact={compact} />
+          <FlipTile value={progress.daysLeftInMonth} digits={2} caption="DAYS" delay={startDelay} animate={animate} compact={compact} surface={surface} />
+          <FlipTile value={progress.weeksLeftInMonth} digits={2} caption="WEEKS" delay={startDelay + FLIP_STAGGER_MS} animate={animate} compact={compact} surface={surface} />
         </TileGroup>
 
         <View style={[styles.colonColumn, compact && styles.colonColumnCompact]}>
@@ -106,8 +116,8 @@ export function CountdownCard({ progress, startDelay = 0, compact = false }: Cou
         </View>
 
         <TileGroup title={String(progress.year)}>
-          <FlipTile value={progress.weeksLeftInYear} digits={2} caption="WEEKS" delay={startDelay + FLIP_STAGGER_MS * 2} animate={animate} compact={compact} />
-          <FlipTile value={progress.daysLeftInYear} digits={3} caption="DAYS" delay={startDelay + FLIP_STAGGER_MS * 3} animate={animate} compact={compact} />
+          <FlipTile value={progress.weeksLeftInYear} digits={2} caption="WEEKS" delay={startDelay + FLIP_STAGGER_MS * 2} animate={animate} compact={compact} surface={surface} />
+          <FlipTile value={progress.daysLeftInYear} digits={3} caption="DAYS" delay={startDelay + FLIP_STAGGER_MS * 3} animate={animate} compact={compact} surface={surface} />
         </TileGroup>
       </View>
 
@@ -115,13 +125,15 @@ export function CountdownCard({ progress, startDelay = 0, compact = false }: Cou
   );
 }
 
-/** Year progress pinned near the bottom of the launch screen. */
+/** Year progress bar and rotating time-left readout. */
 export function YearProgressFooter({
   progress,
-  countdownText,
+  countdownText = '',
+  countdownNode,
 }: {
   progress: YearProgress;
-  countdownText: string;
+  countdownText?: string;
+  countdownNode?: React.ReactNode;
 }) {
   return (
     <View style={styles.footerProgress}>
@@ -129,9 +141,11 @@ export function YearProgressFooter({
         <Text style={styles.progressLabel} numberOfLines={1} maxFontSizeMultiplier={1.3}>
           {`${progress.yearPercent}% of ${progress.year} done`}
         </Text>
-        <Text style={styles.progressValue} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-          {countdownText}
-        </Text>
+        {countdownNode ?? (
+          <Text style={styles.progressValue} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            {countdownText}
+          </Text>
+        )}
       </View>
       <View style={styles.track}>
         <View style={[styles.fill, { width: `${progress.yearPercent}%` }]} />
@@ -159,6 +173,7 @@ function FlipTile({
   delay,
   animate,
   compact,
+  surface = 'launch',
 }: {
   value: number;
   digits: number;
@@ -166,12 +181,13 @@ function FlipTile({
   delay: number;
   animate: boolean;
   compact: boolean;
+  surface?: 'launch' | 'cover';
 }) {
   const text = String(Math.max(0, value)).padStart(digits, '0');
 
   return (
     <View style={styles.tileColumn}>
-      <View style={[styles.tile, compact && styles.tileCompact]}>
+      <View style={[styles.tile, compact && styles.tileCompact, surface === 'cover' && styles.tileCover]}>
         <View pointerEvents="none" style={styles.tileTopHalf} />
         {/* New key = new digits, so the flip replays whenever the number changes. */}
         <Animated.Text
@@ -203,6 +219,13 @@ const styles = StyleSheet.create({
     backgroundColor: LaunchQuoteColors.chip,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: LaunchQuoteColors.hairline,
+  },
+  cardCover: {
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: 10,
+    backgroundColor: LaunchQuoteColors.chip,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
   },
   header: {
     flexDirection: 'row',
@@ -280,6 +303,10 @@ const styles = StyleSheet.create({
   },
   tileCompact: {
     height: TILE_HEIGHT_COMPACT,
+  },
+  tileCover: {
+    backgroundColor: 'rgba(3, 8, 32, 0.56)',
+    borderColor: 'rgba(255, 255, 255, 0.22)',
   },
   tileValueCompact: {
     ...Typography.title,
@@ -373,7 +400,7 @@ const styles = StyleSheet.create({
   track: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
     overflow: 'hidden',
   },
   fill: {

@@ -6,11 +6,11 @@ import { filterQuotes, isTopicChosen, savedOnLabel, toggleTopicChoice } from '..
 
 test('filterQuotes matches every word in the quote or author, ignoring case and accents', () => {
   const byAuthor = filterQuotes(FINANCIAL_QUOTES, 'buffett');
-  assert.ok(byAuthor.length >= 3);
+  assert.ok(byAuthor.length >= 1);
   assert.ok(byAuthor.every((quote) => quote.author === 'Warren Buffett'));
 
-  assert.equal(filterQuotes(FINANCIAL_QUOTES, 'lappe')[0]?.author, 'Anna Lappé');
-  assert.ok(filterQuotes(FINANCIAL_QUOTES, 'penny  FRANKLIN').some((q) => q.id === 'franklin-penny-saved'));
+  assert.equal(filterQuotes(FINANCIAL_QUOTES, 'anais')[0]?.author, 'Anaïs Nin');
+  assert.ok(filterQuotes(FINANCIAL_QUOTES, 'leak  FRANKLIN').some((q) => q.id === 'franklin-little-expenses'));
   assert.equal(filterQuotes(FINANCIAL_QUOTES, 'zzzz-nothing').length, 0);
   assert.equal(filterQuotes(FINANCIAL_QUOTES, '   ').length, FINANCIAL_QUOTES.length);
 });

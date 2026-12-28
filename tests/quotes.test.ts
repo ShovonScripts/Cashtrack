@@ -3,8 +3,11 @@ import { describe, it } from 'node:test';
 
 import {
   FINANCIAL_QUOTES,
+  MAX_QUOTE_WORDS,
   QUOTE_TOPICS,
+  DAILY_QUOTE_COUNT,
   getDailyQuote,
+  getDailyQuotes,
   getQuoteById,
   getQuotePool,
   type FinancialQuote,
@@ -30,9 +33,19 @@ describe('quote library', () => {
     }
   });
 
-  it('every topic has at least one quote', () => {
+  it('keeps every quote short, and never lists the same line twice', () => {
+    const texts = new Set<string>();
+    for (const item of FINANCIAL_QUOTES) {
+      assert.ok(item.quote.split(/\s+/).length <= MAX_QUOTE_WORDS, `${item.id} is too long`);
+      const text = item.quote.toLowerCase();
+      assert.ok(!texts.has(text), `repeated line ${item.id}`);
+      texts.add(text);
+    }
+  });
+
+  it('every topic has at least a week of quotes', () => {
     for (const topic of QUOTE_TOPICS) {
-      assert.ok(FINANCIAL_QUOTES.some((quote) => quote.topics.includes(topic.key)), topic.key);
+      assert.ok(getQuotePool([topic.key]).length >= 7, topic.key);
     }
   });
 
@@ -76,6 +89,20 @@ describe('getDailyQuote', () => {
     const ids = new Set<string>();
     for (let i = 0; i < count; i += 1) ids.add(getDailyQuote(day(roundStartOffset + i)).id);
     assert.equal(ids.size, count);
+  });
+
+  it('gives five different quotes a day, starting with the quote of the day', () => {
+    for (let offset = 0; offset < 400; offset += 1) {
+      const set = getDailyQuotes(day(offset));
+      assert.equal(set.length, DAILY_QUOTE_COUNT);
+      assert.equal(new Set(set.map((quote) => quote.id)).size, DAILY_QUOTE_COUNT);
+      assert.equal(set[0], getDailyQuote(day(offset)));
+    }
+  });
+
+  it('offers a set as small as the pool, still without repeats', () => {
+    const three: FinancialQuote[] = ['a', 'b', 'c'].map((id) => ({ id, quote: id, author: 'A', topics: ['giving'] }));
+    assert.deepEqual(getDailyQuotes(day(3), null, 5, three).map((quote) => quote.id).sort(), ['a', 'b', 'c']);
   });
 
   it('picks only from the chosen topics', () => {

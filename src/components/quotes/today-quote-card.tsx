@@ -9,6 +9,11 @@ import { Elevation, Fonts, LaunchQuoteColors, Radius, Spacing, Typography } from
 
 type TodayQuoteCardProps = {
   quote: FinancialQuote;
+  /** Small heading in capitals, such as "QUOTE OF THE DAY". */
+  eyebrow: string;
+  /** Spoken place in the day's set, such as "2 of 5". */
+  position: string;
+  onNext: () => void;
   dateLabel: string;
   saved: boolean;
   onToggleSave: () => void;
@@ -17,11 +22,21 @@ type TodayQuoteCardProps = {
 };
 
 /**
- * The day's quote at the top of the Quotes page. Same night-sky colours as the
+ * One of the day's quotes at the top of the Quotes page. Same night-sky colours as the
  * opening screen, so it reads as the same quote people saw when they opened
  * the app.
  */
-export function TodayQuoteCard({ quote, dateLabel, saved, onToggleSave, onShare, onCopy }: TodayQuoteCardProps) {
+export function TodayQuoteCard({
+  quote,
+  eyebrow,
+  position,
+  onNext,
+  dateLabel,
+  saved,
+  onToggleSave,
+  onShare,
+  onCopy,
+}: TodayQuoteCardProps) {
   const reduceMotion = useReducedMotion();
   const topic = quote.topics[0];
 
@@ -40,7 +55,7 @@ export function TodayQuoteCard({ quote, dateLabel, saved, onToggleSave, onShare,
         <View style={styles.eyebrowRow}>
           <MaterialCommunityIcons name="format-quote-open" size={16} color={LaunchQuoteColors.author} />
           <Text style={styles.eyebrow} maxFontSizeMultiplier={1.3} numberOfLines={1}>
-            QUOTE OF THE DAY
+            {eyebrow}
           </Text>
         </View>
         <Text style={styles.date} maxFontSizeMultiplier={1.3} numberOfLines={1}>
@@ -49,11 +64,12 @@ export function TodayQuoteCard({ quote, dateLabel, saved, onToggleSave, onShare,
       </View>
 
       <Pressable
+        onPress={onNext}
         onLongPress={onCopy}
         delayLongPress={350}
-        accessibilityRole="text"
-        accessibilityLabel={`Quote of the day: ${quote.quote} By ${quote.author}.`}
-        accessibilityHint="Long press to copy"
+        accessibilityRole="button"
+        accessibilityLabel={`Quote ${position}: ${quote.quote} By ${quote.author}.`}
+        accessibilityHint="Shows the next quote. Long press to copy"
         accessibilityActions={[{ name: 'longpress', label: 'Copy quote' }]}
         onAccessibilityAction={(event) => {
           if (event.nativeEvent.actionName === 'longpress') onCopy();
@@ -161,7 +177,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.4,
   },
+  // Room for three lines, so the page below does not jump between short and long quotes.
   quoteBody: {
+    minHeight: 122,
     flexDirection: 'row',
     gap: Spacing.three,
   },
@@ -201,13 +219,8 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     flexShrink: 1,
   },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-  },
+  // Always two rows: a long topic name would otherwise wrap and change the card's height.
+  footer: { alignItems: 'flex-start', gap: Spacing.three },
   topicChip: {
     paddingHorizontal: Spacing.two + 2,
     paddingVertical: Spacing.one,

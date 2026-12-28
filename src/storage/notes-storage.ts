@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Note, NoteFolder } from '@/types/note';
+import type { Note, NoteFolder, NoteQuote } from '@/types/note';
 import { mutateJsonArray, objectRows, readJsonArray } from '@/storage/json-collection';
 import { addNoteFolder, updateNoteFolder, type FolderChange, type NoteFolderDraft } from '@/utils/note-folders';
+import { upsertQuoteNote } from '@/utils/quote-notes';
 
 export const NOTES_STORAGE_KEY = '@cashtrack_google_keep_notes';
 export const NOTE_FOLDERS_STORAGE_KEY = '@cashtrack/note-folders';
@@ -41,6 +42,13 @@ export async function saveNote(note: Note): Promise<void> {
     }
     return [note, ...notes];
   });
+}
+
+/** Saves what was written under a quote. Returns every note, so the page can show the result. */
+export function saveQuoteNote(quote: NoteQuote, content: string): Promise<Note[]> {
+  return mutateJsonArray(AsyncStorage, NOTES_STORAGE_KEY, 'notes', noteRows, (notes) =>
+    upsertQuoteNote(notes, quote, content)
+  );
 }
 
 export async function deleteNote(id: string): Promise<void> {

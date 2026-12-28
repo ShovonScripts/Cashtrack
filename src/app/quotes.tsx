@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
-import { Stack } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { router, Stack, useFocusEffect, usePreventRemove } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,20 +8,24 @@ import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
 import { LoadErrorState } from '@/components/load-error-state';
 import { QuoteCard } from '@/components/quotes/quote-card';
+import { QuoteDeck } from '@/components/quotes/quote-deck';
+import { QuoteNoteBox } from '@/components/quotes/quote-note-box';
 import { QuoteSettingsSheet } from '@/components/quotes/quote-settings-sheet';
-import { TodayQuoteCard } from '@/components/quotes/today-quote-card';
 import { ThemedText } from '@/components/themed-text';
-import { IconButton, Screen, SearchField, SkeletonList } from '@/components/ui';
-import { getDailyQuote, getQuoteById, type QuoteTopic } from '@/constants/quotes';
+import { IconButton, KeyboardAvoider, Screen, SearchField, SkeletonList } from '@/components/ui';
+import { getDailyQuotes, getQuoteById, type FinancialQuote, type QuoteTopic } from '@/constants/quotes';
 import { Spacing } from '@/constants/theme';
 import { usePreferences } from '@/context/expense-context';
 import { useToast } from '@/context/toast-context';
 import { useNow } from '@/hooks/use-now';
 import { reloadSavedQuotes, useSavedQuotes } from '@/hooks/use-saved-quotes';
+import { getNotesStrict, saveQuoteNote } from '@/storage/notes-storage';
+import type { Note } from '@/types/note';
 import type { SavedQuote } from '@/types/saved-quote';
-import { notify } from '@/utils/confirm';
+import { confirmAction, notify } from '@/utils/confirm';
 import { triggerHaptic } from '@/utils/motion';
 import { filterQuotes, savedOnLabel } from '@/utils/quote-browse';
+import { noteForQuote } from '@/utils/quote-notes';
 import { shareQuote } from '@/utils/quote-share';
 
 /** One row in the list: a saved quote, which may have left the library since. */
@@ -49,10 +53,10 @@ function savedRow(entry: SavedQuote, now: Date): Row {
 }
 
 /**
- * The page is the reader's own collection, not the whole library. One quote
- * arrives a day — on the opening screen, the Home cover and the morning
- * notification — and whatever is kept lands here. Listing every quote would
- * undo that: there would be nothing left to look forward to.
+ * A short daily set to flip through and write about, then the reader's own
+ * collection. The first card is the quote shown on the opening screen, the Home
+ * cover and the morning notification. The whole library is never listed: that
+ * would leave nothing to look forward to.
  */
 export default function QuotesScreen() {
   const insets = useSafeAreaInsets();
@@ -66,9 +70,62 @@ export default function QuotesScreen() {
   const [retrying, setRetrying] = useState(false);
 
   const dayKey = now.toDateString();
-  // Same quote as the opening screen, the Home cover and the morning notification.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const today = useMemo(() => getDailyQuote(now, quoteTopics), [dayKey, quoteTopics]);
+  const deck = useMemo(() => getDailyQuotes(now, quoteTopics), [dayKey, quoteTopics]);
+  const [cardIndex, setCardIndex] = useState(0);
+  // A new day or fewer topics can leave a shorter deck than the card last shown.
+  const current: FinancialQuote = deck[cardIndex] ?? deck[0];
+
+  const [notes, setNotes] = useState<readonly Note[]>([]);
+  /** Unsaved text per quote id, so flipping cards never loses what was typed. */
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const note = noteForQuote(notes, current.id);
+
+  // Read again on every visit: the note may have been changed or deleted in Notes.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      getNotesStrict()
+        .then((rows) => {
+          if (!cancelled) setNotes(rows);
+        })
+        .catch((error) => console.error('[cashtrack] Failed to read notes for quotes', error));
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
+
+  const saveNoteText = async (text: string) => {
+    const { id } = current;
+    setNotes(await saveQuoteNote(current, text));
+    setDrafts(({ [id]: _saved, ...rest }) => rest);
+    toast.show({ message: 'Saved in Notes', duration: 2500 });
+  };
+
+  const hasUnsavedNote = Object.entries(drafts).some(
+    ([id, text]) => text.trim() !== (noteForQuote(notes, id)?.content ?? '').trim(),
+  );
+  const [leaving, setLeaving] = useState(false);
+  const pendingLeave = useRef<(() => void) | null>(null);
+  usePreventRemove(hasUnsavedNote && !leaving, ({ repeat }) => {
+    confirmAction(
+      'Discard your note?',
+      'What you wrote under a quote has not been saved.',
+      () => {
+        pendingLeave.current = repeat;
+        setLeaving(true);
+      },
+      'Discard',
+    );
+  });
+  useEffect(() => {
+    if (leaving && pendingLeave.current) {
+      const go = pendingLeave.current;
+      pendingLeave.current = null;
+      go();
+    }
+  }, [leaving]);
 
   const toggleSave = useCallback(
     async (row: Pick<Row, 'id' | 'quote' | 'author'>) => {
@@ -123,14 +180,30 @@ export default function QuotesScreen() {
 
   const header = (
     <View style={styles.header}>
-      <TodayQuoteCard
-        quote={today}
+      <QuoteDeck
+        quotes={deck}
+        index={deck.indexOf(current)}
+        onIndexChange={setCardIndex}
         dateLabel={DATE_LABEL.format(now)}
-        saved={isSaved(today.id)}
-        onToggleSave={() => void toggleSave(today)}
-        onShare={() => void shareQuote(today)}
-        onCopy={() => void copy(today)}
+        isSaved={isSaved}
+        onToggleSave={(quote) => void toggleSave(quote)}
+        onShare={(quote) => void shareQuote(quote)}
+        onCopy={(quote) => void copy(quote)}
       />
+
+      <QuoteNoteBox
+        key={current.id}
+        quote={current}
+        note={note}
+        draft={drafts[current.id]}
+        onChangeDraft={(text) => setDrafts((all) => ({ ...all, [current.id]: text }))}
+        onSave={saveNoteText}
+        onOpenNote={(item) => router.push({ pathname: '/notes-edit', params: { id: item.id } })}
+      />
+
+      <ThemedText type="defaultBold" accessibilityRole="header">
+        Saved quotes
+      </ThemedText>
 
       {showSearch ? (
         <SearchField
@@ -177,55 +250,57 @@ export default function QuotesScreen() {
       <Card>
         <EmptyState
           title="No saved quotes yet"
-          message="Tap the heart on today's quote above to keep it here. A new quote arrives every day on the opening screen and the Home cover. Saved quotes stay on your phone and are included in backups."
+          message="Tap Save on a quote above to keep it here. Five new cards arrive every day. Saved quotes stay on your phone and are included in backups."
           icon="heart-outline"
         />
       </Card>
     );
 
   return (
-    <Screen scroll={false} topInset={false} contentStyle={styles.fill}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <IconButton
-              icon="settings"
-              label="Quote settings"
-              onPress={() => {
-                triggerHaptic();
-                setSettingsOpen(true);
-              }}
+    <KeyboardAvoider>
+      <Screen scroll={false} topInset={false} contentStyle={styles.fill}>
+        <Stack.Screen
+          options={{
+            headerRight: () => (
+              <IconButton
+                icon="settings"
+                label="Quote settings"
+                onPress={() => {
+                  triggerHaptic();
+                  setSettingsOpen(true);
+                }}
+              />
+            ),
+          }}
+        />
+
+        <FlatList
+          data={rows}
+          keyExtractor={(item) => item.id}
+          style={styles.fill}
+          contentContainerStyle={[styles.list, { paddingBottom: Spacing.four + insets.bottom }]}
+          ListHeaderComponent={header}
+          ListEmptyComponent={empty}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+          renderItem={({ item }) => (
+            <QuoteCard
+              quote={item.quote}
+              author={item.author}
+              topic={item.topic}
+              meta={item.meta}
+              saved={isSaved(item.id)}
+              onToggleSave={() => void toggleSave(item)}
+              onShare={() => void shareQuote(item)}
+              onCopy={() => void copy(item)}
             />
-          ),
-        }}
-      />
+          )}
+        />
 
-      <FlatList
-        data={rows}
-        keyExtractor={(item) => item.id}
-        style={styles.fill}
-        contentContainerStyle={[styles.list, { paddingBottom: Spacing.four + insets.bottom }]}
-        ListHeaderComponent={header}
-        ListEmptyComponent={empty}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => (
-          <QuoteCard
-            quote={item.quote}
-            author={item.author}
-            topic={item.topic}
-            meta={item.meta}
-            saved={isSaved(item.id)}
-            onToggleSave={() => void toggleSave(item)}
-            onShare={() => void shareQuote(item)}
-            onCopy={() => void copy(item)}
-          />
-        )}
-      />
-
-      <QuoteSettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
-    </Screen>
+        <QuoteSettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      </Screen>
+    </KeyboardAvoider>
   );
 }
 

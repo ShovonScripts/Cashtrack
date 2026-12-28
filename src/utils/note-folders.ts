@@ -117,7 +117,7 @@ export function resolveNotesView(view: string, notes: readonly Note[], folders: 
 export function searchNotes(notes: readonly Note[], query: string): Note[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [...notes];
-  return notes.filter(
-    (note) => note.title.toLowerCase().includes(needle) || note.content.toLowerCase().includes(needle),
+  return notes.filter((note) =>
+    [note.title, note.content, note.quote?.quote, note.quote?.author].some((text) => text?.toLowerCase().includes(needle)),
   );
 }

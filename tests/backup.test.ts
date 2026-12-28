@@ -273,9 +273,9 @@ describe('backup round trip', () => {
     assert.equal(parsed.data.reminders[0].paidAmountCurrentCycle, 0);
   });
 
-  it('keeps note folders, and which folder each note is in', () => {
+  it("keeps note folders, and each note's folder and quote", () => {
     const data = buildData();
-    data.notes = [{ ...data.notes[0], folderId: 'f1' }];
+    data.notes = [{ ...data.notes[0], folderId: 'f1', quote: { id: 'q1', quote: 'Win the day.', author: 'CashTrack' } }];
     data.noteFolders = [{ id: 'f1', name: 'Work', icon: 'briefcase-outline', hue: 'slate' }];
     const parsed = parseBackup(JSON.stringify(buildFile(data)));
 

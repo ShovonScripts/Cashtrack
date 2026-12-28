@@ -259,6 +259,14 @@ function parseNote(raw: unknown, index: number): Note {
   };
   const folderId = optionalStringOrNull(row.folderId, `${label} folder`);
   if (folderId !== undefined) note.folderId = folderId;
+  if (row.quote !== undefined) {
+    const quote = asRecord(row.quote, `${label} quote`);
+    note.quote = {
+      id: asNonEmptyString(quote.id, `${label} quote id`),
+      quote: asNonEmptyString(quote.quote, `${label} quote text`),
+      author: asNonEmptyString(quote.author, `${label} quote author`),
+    };
+  }
   return note;
 }
 

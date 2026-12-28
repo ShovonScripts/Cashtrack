@@ -33,7 +33,9 @@ export function NoteCard({ note, compact, folder, onPress }: NoteCardProps) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={note.title ? `Edit note: ${note.title}` : 'Edit note'}
+      accessibilityLabel={
+        note.title ? `Edit note: ${note.title}` : note.quote ? `Edit note on the quote: ${note.quote.quote}` : 'Edit note'
+      }
       accessibilityHint={`${folder ? `In ${folder.name}. ` : ''}Last edited ${date}`}
       style={({ pressed }) => [styles.wrapper, pressed && PressFeedback]}>
       <Card style={[styles.card, { backgroundColor: fill, borderColor: edge }]}>
@@ -45,6 +47,13 @@ export function NoteCard({ note, compact, folder, onPress }: NoteCardProps) {
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={compact ? 5 : 3} style={styles.body}>
           {note.content || 'Empty note'}
         </ThemedText>
+        {note.quote ? (
+          <View style={[styles.quote, { borderStartColor: theme.accent }]}>
+            <ThemedText type="caption" themeColor="textSecondary" numberOfLines={2} style={styles.quoteText}>
+              “{note.quote.quote}” {note.quote.author}
+            </ThemedText>
+          </View>
+        ) : null}
         {folder ? (
           <View style={styles.folder}>
             <Icon name={folderGlyph(folder.icon)} size="sm" color={theme.textSecondary} />
@@ -66,5 +75,7 @@ const styles = StyleSheet.create({
   card: { flex: 1, gap: Spacing.one, minHeight: 140 },
   body: { flex: 1 },
   folder: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  quote: { borderStartWidth: 2, paddingStart: Spacing.two },
+  quoteText: { fontStyle: 'italic' },
   folderName: { flexShrink: 1 },
 });

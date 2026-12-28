@@ -8,7 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button, Chip, Icon, IconButton, Screen } from '@/components/ui';
 import { MinTouchTarget, Radius, Spacing, Typography } from '@/constants/theme';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
-import type { NoteColor, NoteFolder } from '@/types/note';
+import type { NoteColor, NoteFolder, NoteQuote } from '@/types/note';
 import { triggerHaptic } from '@/utils/motion';
 import { folderOfNote } from '@/utils/note-folders';
 
@@ -20,6 +20,8 @@ type NoteEditorProps = {
   submitLabel: string;
   /** The person's folders, or null when they could not be read: the note then keeps the folder it has. */
   folders: readonly NoteFolder[] | null;
+  /** The quote this note is about, shown above the text. */
+  quote?: NoteQuote;
   /** Receives the trimmed note. Throw to keep the editor open with an error. */
   onSave: (note: NoteDraft) => Promise<void>;
   onCancel: () => void;
@@ -36,6 +38,7 @@ export function NoteEditor({
   initialValues,
   submitLabel,
   folders,
+  quote,
   onSave,
   onCancel,
   onDelete,
@@ -163,6 +166,17 @@ export function NoteEditor({
           </View>
         ) : null}
 
+        {quote ? (
+          <View style={[styles.quote, { borderStartColor: theme.accent }]}>
+            <ThemedText type="small" style={styles.quoteText}>
+              “{quote.quote}”
+            </ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary">
+              {quote.author}
+            </ThemedText>
+          </View>
+        ) : null}
+
         <TextInput
           value={title}
           onChangeText={setTitle}
@@ -210,6 +224,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   field: { gap: Spacing.one },
   folders: { gap: Spacing.two },
+  quote: { borderStartWidth: 3, paddingStart: Spacing.three, gap: Spacing.one },
+  quoteText: { fontStyle: 'italic' },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
   swatchTarget: {
     width: MinTouchTarget,

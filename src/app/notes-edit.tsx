@@ -5,12 +5,17 @@ import { EmptyState } from '@/components/empty-state';
 import { NoteEditor, type NoteDraft } from '@/components/notes/note-editor';
 import { Screen, SkeletonList } from '@/components/ui';
 import { deleteNote, getNoteFoldersStrict, getNotes, saveNote } from '@/storage/notes-storage';
-import type { NoteFolder } from '@/types/note';
+import type { NoteFolder, NoteQuote } from '@/types/note';
 import { confirmDelete, notify } from '@/utils/confirm';
 
 export default function EditNoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [loaded, setLoaded] = useState<{ id: string; note: NoteDraft; folders: NoteFolder[] | null } | null>(null);
+  const [loaded, setLoaded] = useState<{
+    id: string;
+    note: NoteDraft;
+    quote?: NoteQuote;
+    folders: NoteFolder[] | null;
+  } | null>(null);
   const [missingId, setMissingId] = useState<string | null>(null);
 
   const notFound = !id || missingId === id;
@@ -25,8 +30,8 @@ export default function EditNoteScreen() {
         if (cancelled) return;
         const found = notes.find((n) => n.id === id);
         if (found) {
-          const { title, content, color, folderId = null } = found;
-          setLoaded({ id, note: { title, content, color, folderId }, folders });
+          const { title, content, color, folderId = null, quote } = found;
+          setLoaded({ id, note: { title, content, color, folderId }, quote, folders });
         } else {
           setMissingId(id);
         }
@@ -82,10 +87,16 @@ export default function EditNoteScreen() {
       submitLabel="Save changes"
       initialValues={loaded.note}
       folders={loaded.folders}
+      quote={loaded.quote}
       onCancel={() => router.back()}
       onDelete={handleDelete}
       onSave={async (note) => {
-        await saveNote({ id: loaded.id, ...note, updatedAt: new Date().toISOString() });
+        await saveNote({
+          id: loaded.id,
+          ...note,
+          ...(loaded.quote ? { quote: loaded.quote } : {}),
+          updatedAt: new Date().toISOString(),
+        });
         router.back();
       }}
     />

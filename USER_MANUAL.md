@@ -1091,8 +1091,10 @@ When enabled, CashTrack sends:
 
 **Quotes page**
 
-- Open **More → Tools → Quotes**. Today's quote is at the top.
-- Below it are the quotes **you** have saved, newest first. The page is your own collection, not the whole library: a new quote comes to you once a day, on the opening screen, the Home cover and the morning notification.
+- Open **More → Tools → Quotes**. Five quote cards wait for you each day. The first is the one on the opening screen, the Home cover and the morning notification.
+- Tap the card, swipe it or use the arrows to see the next one.
+- Write under a card and tap **Add to Notes**. It becomes a note that shows the quote, and you can edit it in either place.
+- Below are the quotes **you** have saved, newest first.
 - Tap the heart on any quote to keep it. Tap it again to remove it; **Undo** puts it back.
 - Once you have five or more saved, a search box appears. Search by words or author.
 - Long press any quote to copy it.

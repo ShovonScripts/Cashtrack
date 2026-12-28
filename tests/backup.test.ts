@@ -273,6 +273,18 @@ describe('backup round trip', () => {
     assert.equal(parsed.data.reminders[0].paidAmountCurrentCycle, 0);
   });
 
+  it('keeps note folders, and which folder each note is in', () => {
+    const data = buildData();
+    data.notes = [{ ...data.notes[0], folderId: 'f1' }];
+    data.noteFolders = [{ id: 'f1', name: 'Work', icon: 'briefcase-outline', hue: 'slate' }];
+    const parsed = parseBackup(JSON.stringify(buildFile(data)));
+
+    assert.deepEqual(parsed.data.notes, data.notes);
+    assert.deepEqual(parsed.data.noteFolders, data.noteFolders);
+    // Backups made before folders existed still restore.
+    assert.deepEqual(parseBackup(JSON.stringify(buildFile())).data.noteFolders, []);
+  });
+
   it('defaults optional collections and fields', () => {
     const parsed = parseBackup(
       JSON.stringify({

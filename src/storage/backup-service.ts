@@ -14,7 +14,14 @@ import { loadExpenses, saveExpenses, STORAGE_KEY as EXPENSES_STORAGE_KEY } from 
 import { getAllPayments, getAllReminders } from '@/storage/financial-reminders-repository';
 import { getAllContributions, getAllGoals } from '@/storage/goal-repository';
 import { getAllIncome } from '@/storage/income-repository';
-import { getNotesStrict, NOTES_STORAGE_KEY, replaceNotes } from '@/storage/notes-storage';
+import {
+  getNoteFoldersStrict,
+  getNotesStrict,
+  NOTE_FOLDERS_STORAGE_KEY,
+  NOTES_STORAGE_KEY,
+  replaceNoteFolders,
+  replaceNotes,
+} from '@/storage/notes-storage';
 import { getTodosStrict, replaceTodos, TODOS_STORAGE_KEY } from '@/storage/todo-storage';
 import {
   getSavedQuotesStrict,
@@ -42,6 +49,7 @@ import { deleteLocalFile } from '@/utils/local-file';
 import { cancelAllReminderNotificationsAsync } from '@/utils/reminder-notifications';
 import { applyRestoreWithRollback, RestoreRollbackError } from '@/utils/restore-rollback';
 import { runWithSaveQueueLock } from '@/utils/save-queue';
+import { countSkippedRecords } from '@/storage/relational-snapshot';
 import { clearRestoreJournal, readRestoreJournal, writeRestoreJournal } from '@/storage/restore-journal';
 import {
   BACKUP_FORMAT,
@@ -68,6 +76,7 @@ const BACKUP_STORAGE_KEYS = [
   PREFERENCES_STORAGE_KEY,
   DEBT_STORAGE_KEY,
   NOTES_STORAGE_KEY,
+  NOTE_FOLDERS_STORAGE_KEY,
   TODOS_STORAGE_KEY,
   SAVED_QUOTES_STORAGE_KEY,
   GIFTS_STORAGE_KEY,
@@ -102,6 +111,8 @@ export type BackupSummary = {
 export type RestoreSummary = {
   attachmentsRestored: number;
   attachmentsOmitted: number;
+  /** Records left out because the bill or pot they belong to no longer exists. */
+  skipped: { contributions: number; payments: number };
   counts: {
     expenses: number;
     notes: number;
@@ -206,6 +217,7 @@ export async function createBackup(snapshot: BackupSnapshot = {}): Promise<Backu
     storedExpenses,
     storedPreferences,
     notes,
+    noteFolders,
     todos,
     savedQuotes,
     gifts,
@@ -222,6 +234,7 @@ export async function createBackup(snapshot: BackupSnapshot = {}): Promise<Backu
     snapshot.expenses === undefined ? loadExpenses() : Promise.resolve(null),
     snapshot.preferences === undefined ? loadPreferences() : Promise.resolve(null),
     getNotesStrict(),
+    getNoteFoldersStrict(),
     getTodosStrict(),
     getSavedQuotesStrict(),
     getGiftsStrict(),
@@ -245,6 +258,7 @@ export async function createBackup(snapshot: BackupSnapshot = {}): Promise<Backu
     expenses: snapshot.expenses ?? storedExpenses ?? [],
     preferences,
     notes,
+    noteFolders,
     todos,
     savedQuotes,
     gifts,
@@ -405,6 +419,7 @@ async function applyRestoreData(data: BackupData): Promise<void> {
   await savePreferences(preferences);
   await saveDebts(data.debts);
   await replaceNotes(data.notes);
+  await replaceNoteFolders(data.noteFolders ?? []);
   await replaceTodos(data.todos ?? []);
   await replaceSavedQuotes(data.savedQuotes ?? []);
   await replaceGifts(data.gifts ?? []);
@@ -474,18 +489,21 @@ export async function restoreBackup(raw: string): Promise<RestoreSummary> {
       data,
     );
 
+    const skipped = countSkippedRecords(data);
+
     return {
       attachmentsRestored: restored,
       attachmentsOmitted: omitted,
+      skipped,
       counts: {
         expenses: data.expenses.length,
         notes: data.notes.length,
         debts: data.debts.length,
         income: data.income.length,
         goals: data.goals.length,
-        contributions: data.contributions.length,
+        contributions: data.contributions.length - skipped.contributions,
         reminders: data.reminders.length,
-        payments: data.payments.length,
+        payments: data.payments.length - skipped.payments,
       },
     };
   });

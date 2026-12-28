@@ -27,7 +27,7 @@ import { calculateIncomeAllocations, type AllocationResult } from '@/utils/savin
 import { notifyGoalDataChanged } from '@/utils/goal-events';
 import { applyIncomeUpdate, constrainIncomeEdit } from '@/utils/income';
 import { roundMoney } from '@/utils/money';
-import { getRecurringPeriodKey } from '@/utils/recurring';
+import { getRecurringPeriodKey, withSkippedPeriod } from '@/utils/recurring';
 import { processRecurringIncome } from '@/utils/recurring-income';
 import { loadRecurringSkips, skipRecurringPeriod } from '@/storage/recurring-skips';
 import { SerialQueue } from '@/utils/serial-queue';
@@ -71,7 +71,7 @@ export function IncomeProvider({ children }: { children: ReactNode }) {
   const [incomeLoadError, setIncomeLoadError] = useState(false);
   const [loadToken, setLoadToken] = useState(0);
   const incomeListRef = useRef<IncomeRecord[]>([]);
-  const skippedRef = useRef<Record<string, Set<string>>>({});
+  const skippedRef = useRef<Record<string, ReadonlySet<string>>>({});
   const mutationQueueRef = useRef(new SerialQueue());
   const { registerResetHandler } = useExpenses();
 
@@ -246,10 +246,7 @@ export function IncomeProvider({ children }: { children: ReactNode }) {
       const periodKey = getRecurringPeriodKey(new Date(target.date), parent.recurringFrequency);
       try {
         await skipRecurringPeriod('income', parent.id, periodKey);
-        skippedRef.current = {
-          ...skippedRef.current,
-          [parent.id]: new Set([...(skippedRef.current[parent.id] ?? []), periodKey]),
-        };
+        skippedRef.current = withSkippedPeriod(skippedRef.current, parent.id, periodKey);
       } catch (error) {
         console.error('[cashtrack] Failed to remember deleted recurring income', error);
       }

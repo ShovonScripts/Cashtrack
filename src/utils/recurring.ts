@@ -124,3 +124,12 @@ export function getRecurringPeriodKey(date: Date, freq: 'weekly' | 'monthly' | '
   }
   return `${y}`;
 }
+
+/** Returns a copy of the skip map that also remembers one deleted period. */
+export function withSkippedPeriod(
+  skips: Readonly<Record<string, ReadonlySet<string>>>,
+  parentId: string,
+  periodKey: string,
+): Record<string, ReadonlySet<string>> {
+  return { ...skips, [parentId]: new Set([...(skips[parentId] ?? []), periodKey]) };
+}

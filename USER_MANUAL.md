@@ -808,6 +808,10 @@ Open **Menu Hub → Keep Notes** or use the floating tools menu.
 - Tap a note to edit it.
 - Tap **+** to add a note.
 - Notes support colors and are stored locally.
+- Keep notes in folders. Tap **New** beside the folder tiles, then pick a name, icon and colour.
+- Tap a folder tile to see only its notes. A note you add there goes into that folder.
+- To move a note, open it and choose another **Folder**.
+- Hold a folder tile to rename or delete it. Deleting a folder keeps its notes under **Unfiled**.
 - Delete a note from its editor.
 
 ### 12.2 Quick Calculator

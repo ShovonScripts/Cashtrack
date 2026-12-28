@@ -7,16 +7,23 @@ import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
 import { LoadErrorState } from '@/components/load-error-state';
 import { NoteCard } from '@/components/notes/note-card';
+import { NoteFolderSheet } from '@/components/notes/note-folder-sheet';
+import { NoteFolderStrip } from '@/components/notes/note-folder-strip';
 import { ThemedText } from '@/components/themed-text';
 import { IconButton, Screen, SearchField, SkeletonList } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
-import { getNotesStrict } from '@/storage/notes-storage';
-import type { Note } from '@/types/note';
+import { MinTouchTarget, Spacing } from '@/constants/theme';
+import { getNoteFoldersStrict, getNotesStrict } from '@/storage/notes-storage';
+import type { Note, NoteFolder } from '@/types/note';
 import { triggerHaptic } from '@/utils/motion';
+import { ALL_NOTES, folderOfNote, notesInView, resolveNotesView, searchNotes } from '@/utils/note-folders';
 
 export default function NotesIndexScreen() {
   const insets = useSafeAreaInsets();
   const [notes, setNotes] = useState<Note[] | null>(null);
+  /** Null until read, or when they cannot be: notes still show, just without folders. */
+  const [folders, setFolders] = useState<NoteFolder[] | null>(null);
+  const [chosenView, setChosenView] = useState(ALL_NOTES);
+  const [sheet, setSheet] = useState<{ visible: boolean; key: number; folder?: NoteFolder }>({ visible: false, key: 0 });
   const [loadFailed, setLoadFailed] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
   const [search, setSearch] = useState('');
@@ -24,7 +31,9 @@ export default function NotesIndexScreen() {
 
   const loadNotes = useCallback(async () => {
     try {
-      setNotes(await getNotesStrict());
+      const [nextNotes, nextFolders] = await Promise.all([getNotesStrict(), getNoteFoldersStrict().catch(() => null)]);
+      setNotes(nextNotes);
+      setFolders(nextFolders);
       setLoadFailed(false);
     } catch {
       setLoadFailed(true);
@@ -37,16 +46,22 @@ export default function NotesIndexScreen() {
     }, [loadNotes]),
   );
 
+  const query = search.trim();
+  const all = notes ?? [];
+  const folderList = folders ?? [];
+  const view = resolveNotesView(chosenView, all, folderList);
+  const openFolder = folderList.find((folder) => folder.id === view);
+  const inView = notesInView(all, view, folderList);
+  const filtered = searchNotes(inView, query);
+  const viewTitle = openFolder?.name ?? (view === ALL_NOTES ? 'All notes' : 'Unfiled');
+
   const openNew = () => {
     triggerHaptic();
-    router.push('/notes-add');
+    router.push({ pathname: '/notes-add', params: openFolder ? { folder: openFolder.id } : {} });
   };
 
-  const query = search.trim().toLowerCase();
-  const all = notes ?? [];
-  const filtered = query
-    ? all.filter((n) => n.title.toLowerCase().includes(query) || n.content.toLowerCase().includes(query))
-    : all;
+  const openSheet = (folder?: NoteFolder) =>
+    setSheet((current) => ({ visible: true, key: current.key + 1, folder }));
 
   const emptyContent =
     notes === null && !loadFailed ? (
@@ -67,15 +82,19 @@ export default function NotesIndexScreen() {
     ) : (
       <Card>
         <EmptyState
-          title={all.length === 0 ? 'No notes yet' : 'No matching notes'}
+          title={query && all.length > 0 ? 'No matching notes' : openFolder ? `Nothing in ${openFolder.name} yet` : 'No notes yet'}
           message={
-            all.length === 0
-              ? 'Jot down shopping lists, plans or anything you want to remember.'
-              : 'Try a different word, or clear the search.'
+            query && all.length > 0
+              ? view === ALL_NOTES
+                ? 'Try a different word, or clear the search.'
+                : `This search only looked in ${viewTitle}.`
+              : openFolder
+                ? 'Write a note here, or open another note and choose this folder.'
+                : 'Jot down shopping lists, plans or anything you want to remember.'
           }
           icon="file-document-outline"
-          actionLabel={all.length === 0 ? 'Write a note' : undefined}
-          onAction={all.length === 0 ? openNew : undefined}
+          actionLabel={query && all.length > 0 ? (view === ALL_NOTES ? undefined : 'Search all notes') : 'Write a note'}
+          onAction={query && all.length > 0 ? () => setChosenView(ALL_NOTES) : openNew}
         />
       </Card>
     );
@@ -100,14 +119,42 @@ export default function NotesIndexScreen() {
         }}
       />
 
-      <View style={styles.searchBlock}>
-        <SearchField value={search} onChangeText={setSearch} placeholder="Search notes" label="Search notes" />
-        {notes ? (
-          <ThemedText type="caption" themeColor="textSecondary">
-            {query ? `${filtered.length} of ${all.length}` : all.length} note{all.length === 1 ? '' : 's'}
-          </ThemedText>
-        ) : null}
-      </View>
+      <SearchField
+        value={search}
+        onChangeText={setSearch}
+        placeholder={view === ALL_NOTES ? 'Search notes' : `Search in ${viewTitle}`}
+        label={view === ALL_NOTES ? 'Search notes' : `Search in ${viewTitle}`}
+      />
+
+      {/* Outside the list, so switching between grid and list never resets the row's position. */}
+      {notes && folders ? (
+        <View>
+          <NoteFolderStrip
+            folders={folders}
+            notes={notes}
+            view={view}
+            onSelect={setChosenView}
+            onEdit={openSheet}
+            onCreate={() => openSheet()}
+          />
+        </View>
+      ) : null}
+
+      {notes ? (
+        <View style={styles.viewHeader}>
+          <View style={styles.viewCopy}>
+            <ThemedText type="defaultBold" accessibilityRole="header" numberOfLines={1}>
+              {viewTitle}
+            </ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary">
+              {query ? `${filtered.length} of ${inView.length}` : inView.length} note{inView.length === 1 ? '' : 's'}
+            </ThemedText>
+          </View>
+          {openFolder ? (
+            <IconButton icon="edit" label={`Edit folder ${openFolder.name}`} onPress={() => openSheet(openFolder)} />
+          ) : null}
+        </View>
+      ) : null}
 
       <FlatList
         key={isGrid ? 'grid' : 'list'}
@@ -125,12 +172,30 @@ export default function NotesIndexScreen() {
           <NoteCard
             note={item}
             compact={isGrid}
+            folder={view === ALL_NOTES ? folderOfNote(item, folderList) : undefined}
             onPress={() => {
               triggerHaptic();
               router.push({ pathname: '/notes-edit', params: { id: item.id } });
             }}
           />
         )}
+      />
+
+      <NoteFolderSheet
+        key={sheet.key}
+        visible={sheet.visible}
+        onClose={() => setSheet((current) => ({ ...current, visible: false }))}
+        folders={folderList}
+        folder={sheet.folder}
+        noteCount={sheet.folder ? notesInView(all, sheet.folder.id, folderList).length : 0}
+        onSaved={(folder) => {
+          setChosenView(folder.id);
+          void loadNotes();
+        }}
+        onDeleted={() => {
+          setChosenView(ALL_NOTES);
+          void loadNotes();
+        }}
       />
     </Screen>
   );
@@ -139,7 +204,9 @@ export default function NotesIndexScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
-  searchBlock: { gap: Spacing.two },
+  // A fixed height, so the list does not jump when a folder shows its edit button.
+  viewHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: MinTouchTarget },
+  viewCopy: { flex: 1, gap: Spacing.half },
   list: { gap: Spacing.two },
   row: { gap: Spacing.two },
 });

@@ -1,10 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Note } from '@/types/note';
+import type { Note, NoteFolder } from '@/types/note';
 import { mutateJsonArray, objectRows, readJsonArray } from '@/storage/json-collection';
+import { addNoteFolder, updateNoteFolder, type FolderChange, type NoteFolderDraft } from '@/utils/note-folders';
 
 export const NOTES_STORAGE_KEY = '@cashtrack_google_keep_notes';
+export const NOTE_FOLDERS_STORAGE_KEY = '@cashtrack/note-folders';
 
 const noteRows = objectRows<Note>('note');
+const folderRows = objectRows<NoteFolder>('note folder');
 
 /**
  * Read-only access for screens. A corrupt payload is reported as empty so the
@@ -49,6 +52,35 @@ export async function deleteNote(id: string): Promise<void> {
 /** Overwrites the note collection. Used when restoring a full backup. */
 export async function replaceNotes(notes: Note[]): Promise<void> {
   await AsyncStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notes));
+}
+
+/** Strict read: a corrupt payload throws instead of looking like "no folders". */
+export function getNoteFoldersStrict(): Promise<NoteFolder[]> {
+  return readJsonArray(AsyncStorage, NOTE_FOLDERS_STORAGE_KEY, 'note folders', folderRows);
+}
+
+function mutateNoteFolders(mutate: (rows: NoteFolder[]) => NoteFolder[]): Promise<NoteFolder[]> {
+  return mutateJsonArray(AsyncStorage, NOTE_FOLDERS_STORAGE_KEY, 'note folders', folderRows, mutate);
+}
+
+/** Creates a folder, or changes the one with `id`. Checked against what is stored, not what is on screen. */
+export async function saveNoteFolder(draft: NoteFolderDraft, id?: string): Promise<FolderChange> {
+  let change: FolderChange = { ok: false, error: 'The folder could not be saved.' };
+  await mutateNoteFolders((rows) => {
+    change = id ? updateNoteFolder(rows, id, draft) : addNoteFolder(rows, draft);
+    return change.ok ? change.folders : rows;
+  });
+  return change;
+}
+
+/** Deletes the folder only. Its notes stay and read as unfiled. */
+export async function deleteNoteFolder(id: string): Promise<void> {
+  await mutateNoteFolders((rows) => rows.filter((folder) => folder.id !== id));
+}
+
+/** Overwrites the folder collection. Used when restoring a full backup. */
+export async function replaceNoteFolders(folders: NoteFolder[]): Promise<void> {
+  await AsyncStorage.setItem(NOTE_FOLDERS_STORAGE_KEY, JSON.stringify(folders));
 }
 
 /** Removes every note. Used by the full "reset all data" flow. */

@@ -1,21 +1,25 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { NoteFolderSheet } from '@/components/notes/note-folder-sheet';
 import { NOTE_COLOR_OPTIONS, noteTint } from '@/components/notes/note-tint';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Icon, IconButton, Screen } from '@/components/ui';
+import { Button, Chip, Icon, IconButton, Screen } from '@/components/ui';
 import { MinTouchTarget, Radius, Spacing, Typography } from '@/constants/theme';
 import { useIsDark, useTheme } from '@/hooks/use-theme';
-import type { NoteColor } from '@/types/note';
+import type { NoteColor, NoteFolder } from '@/types/note';
 import { triggerHaptic } from '@/utils/motion';
+import { folderOfNote } from '@/utils/note-folders';
 
-export type NoteDraft = { title: string; content: string; color: NoteColor };
+export type NoteDraft = { title: string; content: string; color: NoteColor; folderId: string | null };
 
 type NoteEditorProps = {
   screenTitle: string;
   initialValues?: NoteDraft;
   submitLabel: string;
+  /** The person's folders, or null when they could not be read: the note then keeps the folder it has. */
+  folders: readonly NoteFolder[] | null;
   /** Receives the trimmed note. Throw to keep the editor open with an error. */
   onSave: (note: NoteDraft) => Promise<void>;
   onCancel: () => void;
@@ -23,11 +27,19 @@ type NoteEditorProps = {
   onDelete?: () => void;
 };
 
-const EMPTY: NoteDraft = { title: '', content: '', color: 'default' };
+const EMPTY: NoteDraft = { title: '', content: '', color: 'default', folderId: null };
 const SWATCH = 32;
 
 /** The New note and Edit note page: colour, title and body on a tinted page. */
-export function NoteEditor({ screenTitle, initialValues, submitLabel, onSave, onCancel, onDelete }: NoteEditorProps) {
+export function NoteEditor({
+  screenTitle,
+  initialValues,
+  submitLabel,
+  folders,
+  onSave,
+  onCancel,
+  onDelete,
+}: NoteEditorProps) {
   const theme = useTheme();
   const isDark = useIsDark();
   const initial = initialValues ?? EMPTY;
@@ -35,8 +47,15 @@ export function NoteEditor({ screenTitle, initialValues, submitLabel, onSave, on
   const [title, setTitle] = useState(initial.title);
   const [content, setContent] = useState(initial.content);
   const [color, setColor] = useState<NoteColor>(initial.color);
+  const [folderId, setFolderId] = useState(initial.folderId);
+  const [madeFolders, setMadeFolders] = useState<NoteFolder[]>([]);
+  const [sheet, setSheet] = useState({ visible: false, key: 0 });
   const [saveError, setSaveError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+
+  const allFolders = folders ? [...folders, ...madeFolders] : [];
+  // A deleted folder's id matches nothing, so the note shows, and saves, as unfiled.
+  const currentFolderId = folders ? (folderOfNote({ folderId }, allFolders)?.id ?? null) : folderId;
 
   const page = noteTint(color, theme, isDark, 'page').fill;
 
@@ -46,7 +65,7 @@ export function NoteEditor({ screenTitle, initialValues, submitLabel, onSave, on
     setIsSaving(true);
     setSaveError('');
     try {
-      await onSave({ title: title.trim(), content: content.trim(), color });
+      await onSave({ title: title.trim(), content: content.trim(), color, folderId: currentFolderId });
     } catch {
       setSaveError('Could not save the note. Please restart the app and try again.');
     } finally {
@@ -103,6 +122,47 @@ export function NoteEditor({ screenTitle, initialValues, submitLabel, onSave, on
           </View>
         </View>
 
+        {folders ? (
+          <View style={styles.field}>
+            <ThemedText type="smallBold">Folder</ThemedText>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.folders}>
+              {allFolders.length > 0 ? (
+                <Chip
+                  label="Unfiled"
+                  selected={currentFolderId === null}
+                  onPress={() => {
+                    triggerHaptic();
+                    setFolderId(null);
+                  }}
+                />
+              ) : null}
+              {allFolders.map((folder) => (
+                <Chip
+                  key={folder.id}
+                  label={folder.name}
+                  selected={currentFolderId === folder.id}
+                  onPress={() => {
+                    triggerHaptic();
+                    setFolderId(folder.id);
+                  }}
+                />
+              ))}
+              <Chip
+                label="+ New folder"
+                accessibilityLabel="Make a new folder"
+                onPress={() => {
+                  triggerHaptic();
+                  setSheet((current) => ({ visible: true, key: current.key + 1 }));
+                }}
+              />
+            </ScrollView>
+          </View>
+        ) : null}
+
         <TextInput
           value={title}
           onChangeText={setTitle}
@@ -132,6 +192,16 @@ export function NoteEditor({ screenTitle, initialValues, submitLabel, onSave, on
         <Button label={submitLabel} onPress={handleSave} loading={isSaving} />
         <Button label="Cancel" variant="ghost" onPress={onCancel} />
       </Screen>
+      <NoteFolderSheet
+        key={sheet.key}
+        visible={sheet.visible}
+        onClose={() => setSheet((current) => ({ ...current, visible: false }))}
+        folders={allFolders}
+        onSaved={(folder) => {
+          setMadeFolders((current) => [...current, folder]);
+          setFolderId(folder.id);
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -139,6 +209,7 @@ export function NoteEditor({ screenTitle, initialValues, submitLabel, onSave, on
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   field: { gap: Spacing.one },
+  folders: { gap: Spacing.two },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
   swatchTarget: {
     width: MinTouchTarget,

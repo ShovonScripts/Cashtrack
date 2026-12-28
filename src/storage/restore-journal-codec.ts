@@ -28,6 +28,7 @@ function isBackupDataShape(value: unknown): value is BackupData {
     arrayKeys.every((key) => Array.isArray(value[key]))
     && isRecord(value.preferences)
     && isRecord(value.recurringSkips)
+    && (value.noteFolders === undefined || Array.isArray(value.noteFolders))
     && (value.todos === undefined || Array.isArray(value.todos))
     && (value.savedQuotes === undefined || Array.isArray(value.savedQuotes))
     && (value.gifts === undefined || Array.isArray(value.gifts))

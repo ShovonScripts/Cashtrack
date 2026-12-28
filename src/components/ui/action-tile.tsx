@@ -20,6 +20,8 @@ type ActionTileProps = {
   onPress: () => void;
   onLongPress?: () => void;
   selected?: boolean;
+  /** Small number in the corner, such as how many notes a folder holds. */
+  count?: number;
 };
 
 /**
@@ -27,7 +29,7 @@ type ActionTileProps = {
  * feature's hue, and a one-line label. Every tile is drawn the same way so a
  * grid of them reads as one control, and only the hue and glyph change.
  */
-export function ActionTile({ label, icon, color, accessibilityLabel, onPress, onLongPress, selected }: ActionTileProps) {
+export function ActionTile({ label, icon, color, accessibilityLabel, onPress, onLongPress, selected, count }: ActionTileProps) {
   const theme = useTheme();
   const isDark = useIsDark();
   const hue = color ?? theme.accent;
@@ -39,6 +41,7 @@ export function ActionTile({ label, icon, color, accessibilityLabel, onPress, on
       delayLongPress={320}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={selected === undefined ? undefined : { selected }}
       style={({ pressed }) => [
         styles.tile,
         {
@@ -61,6 +64,11 @@ export function ActionTile({ label, icon, color, accessibilityLabel, onPress, on
         ]}>
         <Icon name={icon} size="lg" color={hue} />
       </View>
+      {count === undefined ? null : (
+        <ThemedText type="micro" themeColor="textSecondary" style={styles.count}>
+          {count}
+        </ThemedText>
+      )}
       <ThemedText type="caption" style={styles.label} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
         {label}
       </ThemedText>
@@ -88,6 +96,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  count: { position: 'absolute', top: Spacing.one, end: Spacing.two },
   label: {
     fontWeight: '700',
     textAlign: 'center',

@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { NoteEditor, type NoteDraft } from '@/components/notes/note-editor';
 import { Screen, SkeletonList } from '@/components/ui';
-import { deleteNote, getNotes, saveNote } from '@/storage/notes-storage';
+import { deleteNote, getNoteFoldersStrict, getNotes, saveNote } from '@/storage/notes-storage';
+import type { NoteFolder } from '@/types/note';
 import { confirmDelete, notify } from '@/utils/confirm';
 
 export default function EditNoteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [loaded, setLoaded] = useState<{ id: string; note: NoteDraft } | null>(null);
+  const [loaded, setLoaded] = useState<{ id: string; note: NoteDraft; folders: NoteFolder[] | null } | null>(null);
   const [missingId, setMissingId] = useState<string | null>(null);
 
   const notFound = !id || missingId === id;
@@ -19,12 +20,16 @@ export default function EditNoteScreen() {
     if (!id) return;
     let cancelled = false;
 
-    getNotes()
-      .then((notes) => {
+    Promise.all([getNotes(), getNoteFoldersStrict().catch(() => null)])
+      .then(([notes, folders]) => {
         if (cancelled) return;
         const found = notes.find((n) => n.id === id);
-        if (found) setLoaded({ id, note: { title: found.title, content: found.content, color: found.color } });
-        else setMissingId(id);
+        if (found) {
+          const { title, content, color, folderId = null } = found;
+          setLoaded({ id, note: { title, content, color, folderId }, folders });
+        } else {
+          setMissingId(id);
+        }
       })
       .catch(() => {
         if (!cancelled) setMissingId(id);
@@ -76,6 +81,7 @@ export default function EditNoteScreen() {
       screenTitle="Edit Note"
       submitLabel="Save changes"
       initialValues={loaded.note}
+      folders={loaded.folders}
       onCancel={() => router.back()}
       onDelete={handleDelete}
       onSave={async (note) => {

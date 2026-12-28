@@ -44,3 +44,26 @@ export function prepareRelationalRestore(snapshot: RelationalSnapshot): Relation
     payments,
   };
 }
+
+/** How many records `prepareRelationalRestore` leaves out because their pot or bill is gone. */
+export function countSkippedRecords(snapshot: RelationalSnapshot): { contributions: number; payments: number } {
+  const prepared = prepareRelationalRestore(snapshot);
+  return {
+    contributions: snapshot.contributions.length - prepared.contributions.length,
+    payments: snapshot.payments.length - prepared.payments.length,
+  };
+}
+
+/** One sentence for the restore message, or an empty string when nothing was left out. */
+export function describeSkippedRecords(skipped: { contributions: number; payments: number }): string {
+  const parts: string[] = [];
+  if (skipped.payments > 0) {
+    parts.push(`${skipped.payments} bill ${skipped.payments === 1 ? 'payment' : 'payments'}`);
+  }
+  if (skipped.contributions > 0) {
+    parts.push(`${skipped.contributions} pot ${skipped.contributions === 1 ? 'deposit' : 'deposits'}`);
+  }
+  if (parts.length === 0) return '';
+  const verb = skipped.payments + skipped.contributions === 1 ? 'was' : 'were';
+  return `${parts.join(' and ')} ${verb} left out because the original bill or pot no longer exists.`;
+}

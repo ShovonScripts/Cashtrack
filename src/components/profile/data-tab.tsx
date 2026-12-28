@@ -18,6 +18,7 @@ import { useIncome } from '@/context/income-context';
 import { reloadReceivedGifts } from '@/hooks/use-received-gifts';
 import { reloadSavedQuotes } from '@/hooks/use-saved-quotes';
 import { BACKUP_MIME_TYPE, createBackup, pickBackupFile, restoreBackup } from '@/storage/backup-service';
+import { describeSkippedRecords } from '@/storage/relational-snapshot';
 import { BackupParseError, parseBackup } from '@/utils/backup';
 import { confirmAction, notify } from '@/utils/confirm';
 import { generateCsvReport } from '@/utils/csv';
@@ -140,7 +141,10 @@ export function DataTab({ onErased, onReplayWalkthrough }: DataTabProps) {
           triggerNotificationHaptic(NotificationFeedbackType.Success);
           notify(
             'Backup restored',
-            `${result.counts.expenses} expenses, ${result.counts.income} income entries, ${result.counts.goals} pots and ${result.counts.reminders} bills were restored.`,
+            [
+              `${result.counts.expenses} expenses, ${result.counts.income} income entries, ${result.counts.goals} pots and ${result.counts.reminders} bills were restored.`,
+              describeSkippedRecords(result.skipped),
+            ].filter(Boolean).join(' '),
           );
           router.replace('/(tabs)/menu');
         } catch (error) {

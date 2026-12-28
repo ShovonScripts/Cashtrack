@@ -259,16 +259,14 @@ export default function DebtDetailsScreen() {
 
         {/* Action Buttons */}
         <View style={styles.actions}>
-          {!isSettled && (
-            <Pressable
-              onPress={() => router.push({ pathname: '/debts/[id]/edit', params: { id: debt.id } })}
-              accessibilityRole="button"
-              accessibilityLabel="Edit debt details"
-              style={({ pressed }) => [styles.secondaryButton, { borderColor: theme.border, backgroundColor: theme.cardMuted }, pressed && styles.pressed]}>
-              <MaterialCommunityIcons name="pencil-outline" size={18} color={theme.text} />
-              <ThemedText type="defaultBold">Edit</ThemedText>
-            </Pressable>
-          )}
+          <Pressable
+            onPress={() => router.push({ pathname: '/debts/[id]/edit', params: { id: debt.id } })}
+            accessibilityRole="button"
+            accessibilityLabel="Edit debt details"
+            style={({ pressed }) => [styles.secondaryButton, { borderColor: theme.border, backgroundColor: theme.cardMuted }, pressed && styles.pressed]}>
+            <MaterialCommunityIcons name="pencil-outline" size={18} color={theme.text} />
+            <ThemedText type="defaultBold">Edit</ThemedText>
+          </Pressable>
           {!isSettled && (
             <Pressable
               onPress={handleSettle}

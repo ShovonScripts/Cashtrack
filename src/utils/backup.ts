@@ -9,7 +9,7 @@ import type {
   PotType,
 } from '@/types/goal';
 import type { IncomeRecord } from '@/types/income';
-import type { Note, NoteColor } from '@/types/note';
+import type { Note, NoteColor, NoteFolder } from '@/types/note';
 import type { TodoCategory, TodoItem, TodoPriority } from '@/types/todo';
 import type { SavedQuote } from '@/types/saved-quote';
 import type { GiftCategory, ReceivedGift } from '@/types/gift';
@@ -47,6 +47,8 @@ export type BackupData = {
   expenses: Expense[];
   preferences: UserPreferences;
   notes: Note[];
+  /** Absent in backups made before note folders existed. */
+  noteFolders?: NoteFolder[];
   todos?: TodoItem[];
   /** Absent in backups made before saved quotes existed. */
   savedQuotes?: SavedQuote[];
@@ -248,12 +250,26 @@ function parseExpense(raw: unknown, index: number): Expense {
 function parseNote(raw: unknown, index: number): Note {
   const label = `Note ${index + 1}`;
   const row = asRecord(raw, label);
-  return {
+  const note: Note = {
     id: asNonEmptyString(row.id, `${label} id`),
     title: asString(row.title, `${label} title`),
     content: asString(row.content, `${label} content`),
     color: asOneOf(row.color, NOTE_COLORS, `${label} color`),
     updatedAt: asDateString(row.updatedAt, `${label} updated date`),
+  };
+  const folderId = optionalStringOrNull(row.folderId, `${label} folder`);
+  if (folderId !== undefined) note.folderId = folderId;
+  return note;
+}
+
+function parseNoteFolder(raw: unknown, index: number): NoteFolder {
+  const label = `Note folder ${index + 1}`;
+  const row = asRecord(raw, label);
+  return {
+    id: asNonEmptyString(row.id, `${label} id`),
+    name: asNonEmptyString(row.name, `${label} name`),
+    icon: asNonEmptyString(row.icon, `${label} icon`),
+    hue: asNonEmptyString(row.hue, `${label} colour`),
   };
 }
 
@@ -604,6 +620,9 @@ export function parseBackup(raw: string): BackupFile {
   const data = asRecord(root.data, 'Backup data');
   const expenses = asArray(data.expenses, 'Expenses').map(parseExpense);
   const notes = asArray(data.notes, 'Notes').map(parseNote);
+  const noteFolders = data.noteFolders === undefined
+    ? []
+    : asArray(data.noteFolders, 'Note folders').map(parseNoteFolder);
   const todos = data.todos === undefined ? [] : asArray(data.todos, 'Todos').map(parseTodo);
   const savedQuotes = data.savedQuotes === undefined
     ? []
@@ -625,6 +644,7 @@ export function parseBackup(raw: string): BackupFile {
   assertUniqueIds(gifts, 'Gifts');
   assertUniqueIds(giftCategories, 'Gift categories');
   assertUniqueIds(notes, 'Notes');
+  assertUniqueIds(noteFolders, 'Note folders');
   assertUniqueIds(debts, 'Debts');
   assertUniqueIds(income, 'Income');
   assertUniqueIds(goals, 'Goals');
@@ -645,6 +665,7 @@ export function parseBackup(raw: string): BackupFile {
       expenses,
       preferences: parsePreferences(data.preferences),
       notes,
+      noteFolders,
       todos,
       savedQuotes,
       gifts,

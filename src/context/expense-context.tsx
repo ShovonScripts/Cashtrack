@@ -28,7 +28,7 @@ import { ThemeModeContext } from '@/context/theme-context';
 import { nextThemeMode } from '@/utils/theme-mode';
 import { clearAuxiliaryData, clearRelationalData } from '@/storage/reset-repository';
 import { createSeedExpenses } from '@/data/seed-expenses';
-import { getRecurringPeriodKey, processRecurringExpenses } from '@/utils/recurring';
+import { getRecurringPeriodKey, processRecurringExpenses, withSkippedPeriod } from '@/utils/recurring';
 import { clearRecurringSkips, loadRecurringSkips, skipRecurringPeriod } from '@/storage/recurring-skips';
 import { checkAndTriggerBudgetNotifications } from '@/utils/notifications';
 import { deleteLocalFile } from '@/utils/local-file';
@@ -421,10 +421,7 @@ export function ExpenseProvider({ children }: { children: ReactNode }) {
 
     if (target?.recurringParentId && parent?.recurringFrequency) {
       const periodKey = getRecurringPeriodKey(new Date(target.date), parent.recurringFrequency);
-      skippedPeriodsRef.current = {
-        ...skippedPeriodsRef.current,
-        [parent.id]: new Set([...(skippedPeriodsRef.current[parent.id] ?? []), periodKey]),
-      };
+      skippedPeriodsRef.current = withSkippedPeriod(skippedPeriodsRef.current, parent.id, periodKey);
       try {
         await skipRecurringPeriod('expense', parent.id, periodKey);
       } catch (error) {

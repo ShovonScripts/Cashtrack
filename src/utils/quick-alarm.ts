@@ -7,6 +7,7 @@ import {
   requestNotificationPermissionsAsync,
 } from '@/utils/reminder-notifications';
 
+import { QUICK_ALARM_CHANNEL_STORAGE_KEY, QUICK_ALARM_EXACT_ASKED_STORAGE_KEY } from '@/storage/storage-keys';
 import { alarmPopup, safely } from '@/utils/alarm-popup';
 import { QUICK_ALARM_ID_PREFIX } from '@/utils/stopwatch';
 
@@ -18,10 +19,10 @@ export { QUICK_ALARM_MINUTES } from '@/utils/stopwatch';
 // channel is used until a build that contains quick_alarm.wav is installed.
 const ALARM_SOUND_FILE = 'quick_alarm.wav';
 const FALLBACK_CHANNEL_ID = 'quick-alarms-default';
-const CHANNEL_STATE_KEY = 'cashtrack-quick-alarm-channel-v3';
+const CHANNEL_STATE_KEY = QUICK_ALARM_CHANNEL_STORAGE_KEY;
 const OLD_CHANNEL_IDS = ['quick-alarms-channel', 'quick-alarms-v2'];
 let activeChannelId = FALLBACK_CHANNEL_ID;
-const EXACT_ASKED_KEY = 'cashtrack-quick-alarm-exact-asked-v1';
+const EXACT_ASKED_KEY = QUICK_ALARM_EXACT_ASKED_STORAGE_KEY;
 const idFor = (alarmId: string) => `${QUICK_ALARM_ID_PREFIX}${alarmId}`;
 
 let NotificationsModule: any = null;

@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AppState, Platform } from 'react-native';
 
 import { useExpenses } from '@/context/expense-context';
+import { QUICK_ALARMS_STORAGE_KEY, STOPWATCH_STORAGE_KEY } from '@/storage/storage-keys';
 import { startRinging, stopRinging } from '@/utils/alarm-ringer';
 import { alarmPopup, safely } from '@/utils/alarm-popup';
 import {
@@ -71,8 +72,8 @@ type StopwatchContextType = {
 const StopwatchContext = createContext<StopwatchContextType | undefined>(undefined);
 
 const NOTIFICATION_ID = 'cashtrack-stopwatch-active';
-const STOPWATCH_KEY = 'cashtrack-stopwatch-v1';
-const ALARMS_KEY = 'cashtrack-quick-alarms-v1';
+const STOPWATCH_KEY = STOPWATCH_STORAGE_KEY;
+const ALARMS_KEY = QUICK_ALARMS_STORAGE_KEY;
 
 type SwState = { running: boolean; baseMs: number; startedAt: number; laps: Lap[] };
 const INITIAL_SW: SwState = { running: false, baseMs: 0, startedAt: 0, laps: [] };

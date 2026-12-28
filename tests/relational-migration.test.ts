@@ -8,7 +8,7 @@ import {
   hasForeignKey,
   type ForeignKeyInfo,
 } from '../src/storage/relational-migration.ts';
-import { prepareRelationalRestore } from '../src/storage/relational-snapshot.ts';
+import { countSkippedRecords, describeSkippedRecords, prepareRelationalRestore } from '../src/storage/relational-snapshot.ts';
 
 const LEGACY_SCHEMA_SQL = `
   CREATE TABLE income_transactions (
@@ -250,4 +250,26 @@ test('prepareRelationalRestore sanitizes orphaned children while preserving auto
 
   const count = db.prepare('SELECT COUNT(*) AS count FROM goal_contributions').get() as { count: number };
   assert.equal(count.count, 2);
+});
+
+test('restore reports the records it had to leave out', () => {
+  const skipped = countSkippedRecords({
+    goals: [],
+    income: [],
+    reminders: [],
+    contributions: [
+      { id: 'c-1', goalId: 'missing-goal', amount: 50, date: '2026-10-02', note: '', sourceIncomeId: null },
+    ],
+    payments: [
+      { id: 'p-1', reminderId: 'missing-rem', amount: 50, paidDate: '2026-10-06', createdAt: '2026-10-06' },
+      { id: 'p-2', reminderId: 'missing-rem', amount: 20, paidDate: '2026-10-07', createdAt: '2026-10-07' },
+    ],
+  });
+  assert.deepEqual(skipped, { contributions: 1, payments: 2 });
+  assert.equal(
+    describeSkippedRecords(skipped),
+    '2 bill payments and 1 pot deposit were left out because the original bill or pot no longer exists.',
+  );
+  assert.match(describeSkippedRecords({ contributions: 0, payments: 1 }), /^1 bill payment was left out/);
+  assert.equal(describeSkippedRecords({ contributions: 0, payments: 0 }), '');
 });

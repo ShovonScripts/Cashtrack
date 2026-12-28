@@ -171,3 +171,39 @@ test('reducer: lowering debt amount to match already-paid total marks it settled
   assert.ok(next[0].settledDate);
   assert.equal(getRemainingBalance(next[0]), 0);
 });
+
+test('reducer: correcting the amount reopens a debt that was settled by its payments', () => {
+  const start = debt({ amount: 400, payments: [payment({ amount: 400 })], status: 'settled', settledDate: ISO });
+  const next = debtReducer([start], {
+    type: 'UPDATE_DEBT',
+    id: 'd1',
+    changes: { personName: 'Sam', amount: 1000, type: 'lent', note: '' },
+  });
+  assert.equal(next[0].status, 'active');
+  assert.equal(next[0].settledDate, null);
+  assert.equal(getRemainingBalance(next[0]), 600);
+});
+
+test('reducer: editing a fully paid debt without changing the amount keeps it settled', () => {
+  const start = debt({ amount: 400, payments: [payment({ amount: 400 })], status: 'settled', settledDate: ISO });
+  const next = debtReducer([start], {
+    type: 'UPDATE_DEBT',
+    id: 'd1',
+    changes: { personName: 'Samir', amount: 400, type: 'lent', note: 'Renamed' },
+  });
+  assert.equal(next[0].status, 'settled');
+  assert.equal(next[0].settledDate, ISO);
+});
+
+test('reducer: editing a written-off debt keeps it settled', () => {
+  const start = debt({ amount: 1000, payments: [payment({ amount: 400 })], status: 'settled', settledDate: ISO });
+  for (const amount of [1000, 1200]) {
+    const next = debtReducer([start], {
+      type: 'UPDATE_DEBT',
+      id: 'd1',
+      changes: { personName: 'Sam', amount, type: 'lent', note: 'Fixed note' },
+    });
+    assert.equal(next[0].status, 'settled');
+    assert.equal(next[0].settledDate, ISO);
+  }
+});

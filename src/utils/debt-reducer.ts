@@ -26,7 +26,11 @@ export function debtReducer(state: DebtRecord[], action: DebtAction): DebtRecord
         if (debt.id !== action.id) return debt;
         const nextAmount = typeof action.changes.amount === 'number' ? roundMoney(action.changes.amount) : debt.amount;
         const totalPaid = getTotalPaid(debt);
-        const isNowSettled = debt.status === 'settled' || totalPaid >= nextAmount;
+        // A debt closed by hand with money still unpaid was written off, so edits
+        // keep it closed. Otherwise the payments decide, which lets a corrected
+        // amount reopen a debt that was only settled because it was fully paid.
+        const isWrittenOff = debt.status === 'settled' && totalPaid < debt.amount;
+        const isNowSettled = isWrittenOff || totalPaid >= nextAmount;
         return {
           ...debt,
           ...action.changes,
@@ -34,7 +38,7 @@ export function debtReducer(state: DebtRecord[], action: DebtAction): DebtRecord
           date: action.changes.date ?? debt.date,
           dueDate: action.changes.dueDate !== undefined ? action.changes.dueDate : debt.dueDate,
           status: isNowSettled ? ('settled' as const) : ('active' as const),
-          settledDate: isNowSettled ? (debt.settledDate ?? new Date().toISOString()) : debt.settledDate,
+          settledDate: isNowSettled ? (debt.settledDate ?? new Date().toISOString()) : null,
         };
       });
     case 'DELETE_DEBT':

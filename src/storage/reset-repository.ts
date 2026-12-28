@@ -1,8 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { initDatabase } from './db.ts';
-
-const APP_STORAGE_PREFIXES = ['@cashtrack', '@spendly', 'cashtrack-stopwatch-', 'cashtrack-quick-alarm'];
+import { isAppStorageKey } from './storage-keys.ts';
 
 /**
  * Removes every key this app owns, including quick tools, cached exchange
@@ -12,7 +11,7 @@ const APP_STORAGE_PREFIXES = ['@cashtrack', '@spendly', 'cashtrack-stopwatch-', 
  */
 export async function clearAuxiliaryData(): Promise<void> {
   const keys = await AsyncStorage.getAllKeys();
-  const removable = keys.filter((key) => APP_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix)));
+  const removable = keys.filter(isAppStorageKey);
   if (removable.length > 0) {
     await AsyncStorage.multiRemove(removable);
   }

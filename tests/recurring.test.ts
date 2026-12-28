@@ -5,6 +5,7 @@ import {
   getRecurringPeriodKey,
   nextRecurringDate,
   processRecurringExpenses,
+  withSkippedPeriod,
 } from '../src/utils/recurring.ts';
 import { processRecurringIncome } from '../src/utils/recurring-income.ts';
 import type { Expense } from '../src/types/expense.ts';
@@ -208,4 +209,34 @@ test('a deleted recurring income period stays deleted when it is skipped', () =>
   });
 
   assert.ok(!after.some((item) => item.id === child.id), 'the deleted period must not return');
+});
+
+test('a deleted occurrence stays deleted when recurring expenses are processed again', () => {
+  const now = new Date();
+  const template: Expense = {
+    id: 'template',
+    amount: 10,
+    category: 'Food',
+    note: '',
+    date: local(now.getFullYear(), now.getMonth() - 2, 1).toISOString(),
+    isRecurring: true,
+    recurringFrequency: 'monthly',
+  };
+  const generated = processRecurringExpenses([template], {});
+  const deleted = generated.find((expense) => expense.recurringParentId === 'template');
+  assert.ok(deleted);
+  const remaining = generated.filter((expense) => expense.id !== deleted.id);
+
+  // Without the skip the occurrence comes back; with it, it does not.
+  assert.equal(processRecurringExpenses(remaining, {}).length, generated.length);
+  const skips = withSkippedPeriod({}, 'template', getRecurringPeriodKey(new Date(deleted.date), 'monthly'));
+  assert.equal(processRecurringExpenses(remaining, skips).length, remaining.length);
+});
+
+test('withSkippedPeriod keeps earlier skips and leaves the original map alone', () => {
+  const original = { a: new Set(['2026-01']), b: new Set(['2026-05']) };
+  const next = withSkippedPeriod(original, 'a', '2026-02');
+  assert.deepEqual([...next.a], ['2026-01', '2026-02']);
+  assert.deepEqual([...next.b], ['2026-05']);
+  assert.deepEqual([...original.a], ['2026-01']);
 });

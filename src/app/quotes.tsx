@@ -77,6 +77,7 @@ export default function QuotesScreen() {
   const current: FinancialQuote = deck[cardIndex] ?? deck[0];
 
   const [notes, setNotes] = useState<readonly Note[]>([]);
+  const [notesLoadError, setNotesLoadError] = useState(false);
   /** Unsaved text per quote id, so flipping cards never loses what was typed. */
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const note = noteForQuote(notes, current.id);
@@ -87,9 +88,15 @@ export default function QuotesScreen() {
       let cancelled = false;
       getNotesStrict()
         .then((rows) => {
-          if (!cancelled) setNotes(rows);
+          if (!cancelled) {
+            setNotes(rows);
+            setNotesLoadError(false);
+          }
         })
-        .catch((error) => console.error('[cashtrack] Failed to read notes for quotes', error));
+        .catch((error) => {
+          console.error('[cashtrack] Failed to read notes for quotes', error);
+          if (!cancelled) setNotesLoadError(true);
+        });
       return () => {
         cancelled = true;
       };
@@ -196,6 +203,7 @@ export default function QuotesScreen() {
         quote={current}
         note={note}
         draft={drafts[current.id]}
+        loadError={notesLoadError}
         onChangeDraft={(text) => setDrafts((all) => ({ ...all, [current.id]: text }))}
         onSave={saveNoteText}
         onOpenNote={(item) => router.push({ pathname: '/notes-edit', params: { id: item.id } })}

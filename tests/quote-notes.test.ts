@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import type { Note } from '../src/types/note.ts';
 import { searchNotes } from '../src/utils/note-folders.ts';
-import { noteForQuote, upsertQuoteNote } from '../src/utils/quote-notes.ts';
+import { createNoteId, noteForQuote, upsertQuoteNote } from '../src/utils/quote-notes.ts';
 
 const quote = { id: 'q1', quote: 'Win the day in front of you.', author: 'CashTrack' };
 const other: Note = { id: 'n', title: 'Milk', content: '', color: 'default', updatedAt: '2026-12-01T00:00:00.000Z' };
@@ -23,4 +23,11 @@ test('writing again changes the same note and keeps its title, colour and folder
   assert.equal(notes.length, 2);
   assert.deepEqual(notes[1], { ...first, content: 'New', updatedAt: '2026-12-28T10:00:00.000Z' });
   assert.equal(noteForQuote(notes, 'q2'), undefined);
+});
+
+test('two notes created in the same millisecond receive distinct ids', () => {
+  const now = new Date('2026-12-28T10:00:00.000Z');
+  const firstId = createNoteId(now.getTime(), () => 0.1);
+  const secondId = createNoteId(now.getTime(), () => 0.1);
+  assert.notEqual(firstId, secondId);
 });

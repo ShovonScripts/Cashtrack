@@ -11,6 +11,7 @@ import { useDebts } from '@/context/debt-context';
 import { usePreferences } from '@/context/expense-context';
 import { Spacing } from '@/constants/theme';
 import { getTotalPaid } from '@/utils/debt';
+import { roundMoney } from '@/utils/money';
 import type { DebtRecord, DebtType } from '@/types/debt';
 
 export default function EditDebtScreen() {
@@ -70,7 +71,7 @@ function EditDebtForm({ debt }: { debt: DebtRecord }) {
       setError('Please provide a valid person name and an amount greater than zero.');
       return;
     }
-    if (parsedAmount + 0.005 < totalPaid) {
+    if (roundMoney(parsedAmount) < totalPaid) {
       setError(`Amount cannot be less than the ${formatAmount(totalPaid)} already paid.`);
       return;
     }

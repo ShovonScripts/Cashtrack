@@ -14,6 +14,8 @@ type QuoteNoteBoxProps = {
   note?: Note;
   /** Text typed but not saved yet; undefined when nothing has been typed. */
   draft?: string;
+  /** True when saved notes could not be read from storage. */
+  loadError?: boolean;
   onChangeDraft: (text: string) => void;
   /** Throw to keep the text and show an error. */
   onSave: (text: string) => Promise<void>;
@@ -21,7 +23,7 @@ type QuoteNoteBoxProps = {
 };
 
 /** A place to write about the quote on show. What is saved here is a normal note that carries the quote. */
-export function QuoteNoteBox({ quote, note, draft, onChangeDraft, onSave, onOpenNote }: QuoteNoteBoxProps) {
+export function QuoteNoteBox({ quote, note, draft, loadError = false, onChangeDraft, onSave, onOpenNote }: QuoteNoteBoxProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -54,7 +56,12 @@ export function QuoteNoteBox({ quote, note, draft, onChangeDraft, onSave, onOpen
         }}
         placeholder="What does it mean for you today?"
         multiline
-        error={error || undefined}
+        error={
+          error ||
+          (loadError
+            ? 'Saved notes could not be read right now. Restart the app before saving so nothing is overwritten.'
+            : undefined)
+        }
         helper={note && unchanged ? 'Saved in Notes, together with the quote.' : undefined}
       />
       <View style={styles.actions}>
@@ -63,7 +70,7 @@ export function QuoteNoteBox({ quote, note, draft, onChangeDraft, onSave, onOpen
           label={note ? 'Update note' : 'Add to Notes'}
           accessibilityLabel={`${note ? 'Update' : 'Add'} note about: ${quote.quote}`}
           onPress={() => void save()}
-          disabled={unchanged || text.trim() === ''}
+          disabled={loadError || unchanged || text.trim() === ''}
           loading={saving}
           style={styles.action}
         />

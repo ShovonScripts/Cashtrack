@@ -5,6 +5,7 @@ import { NoteEditor } from '@/components/notes/note-editor';
 import { Screen, SkeletonList } from '@/components/ui';
 import { getNoteFoldersStrict, saveNote } from '@/storage/notes-storage';
 import type { NoteFolder } from '@/types/note';
+import { createNoteId } from '@/utils/quote-notes';
 
 export default function AddNoteScreen() {
   // Set when the note is started from inside a folder.
@@ -43,7 +44,7 @@ export default function AddNoteScreen() {
         // Nothing written: leave without creating an empty note.
         if (title || content) {
           await saveNote({
-            id: Date.now().toString(),
+            id: createNoteId(),
             title,
             content,
             color,

@@ -53,6 +53,9 @@ export default function NotesIndexScreen() {
   const openFolder = folderList.find((folder) => folder.id === view);
   const inView = notesInView(all, view, folderList);
   const filtered = searchNotes(inView, query);
+  type GridItem = Note | { id: string; __spacer: true };
+  const listData: GridItem[] =
+    isGrid && filtered.length % 2 === 1 ? [...filtered, { id: '__grid-spacer__', __spacer: true }] : filtered;
   const viewTitle = openFolder?.name ?? (view === ALL_NOTES ? 'All notes' : 'Unfiled');
 
   const openNew = () => {
@@ -158,7 +161,7 @@ export default function NotesIndexScreen() {
 
       <FlatList
         key={isGrid ? 'grid' : 'list'}
-        data={filtered}
+        data={listData}
         keyExtractor={(item) => item.id}
         numColumns={isGrid ? 2 : 1}
         columnWrapperStyle={isGrid ? styles.row : undefined}
@@ -168,17 +171,21 @@ export default function NotesIndexScreen() {
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={emptyContent}
-        renderItem={({ item }) => (
-          <NoteCard
-            note={item}
-            compact={isGrid}
-            folder={view === ALL_NOTES ? folderOfNote(item, folderList) : undefined}
-            onPress={() => {
-              triggerHaptic();
-              router.push({ pathname: '/notes-edit', params: { id: item.id } });
-            }}
-          />
-        )}
+        renderItem={({ item }) =>
+          '__spacer' in item ? (
+            <View style={styles.spacer} />
+          ) : (
+            <NoteCard
+              note={item}
+              compact={isGrid}
+              folder={view === ALL_NOTES ? folderOfNote(item, folderList) : undefined}
+              onPress={() => {
+                triggerHaptic();
+                router.push({ pathname: '/notes-edit', params: { id: item.id } });
+              }}
+            />
+          )
+        }
       />
 
       <NoteFolderSheet
@@ -209,4 +216,5 @@ const styles = StyleSheet.create({
   viewCopy: { flex: 1, gap: Spacing.half },
   list: { gap: Spacing.two },
   row: { gap: Spacing.two },
+  spacer: { flex: 1 },
 });

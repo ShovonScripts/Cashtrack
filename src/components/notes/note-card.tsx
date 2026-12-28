@@ -44,9 +44,17 @@ export function NoteCard({ note, compact, folder, onPress }: NoteCardProps) {
             {note.title}
           </ThemedText>
         ) : null}
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={compact ? 5 : 3} style={styles.body}>
-          {note.content || 'Empty note'}
-        </ThemedText>
+        {note.content ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={compact ? 5 : 3} style={styles.body}>
+            {note.content}
+          </ThemedText>
+        ) : !note.title && !note.quote ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={compact ? 5 : 3} style={styles.body}>
+            Empty note
+          </ThemedText>
+        ) : (
+          <View style={styles.body} />
+        )}
         {note.quote ? (
           <View style={[styles.quote, { borderStartColor: theme.accent }]}>
             <ThemedText type="caption" themeColor="textSecondary" numberOfLines={2} style={styles.quoteText}>

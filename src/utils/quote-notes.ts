@@ -4,6 +4,14 @@
  */
 import type { Note, NoteQuote } from '../types/note.ts';
 
+let noteIdCounter = 0;
+
+/** Creates a unique note id even when two notes are saved in the same millisecond. */
+export function createNoteId(now: number = Date.now(), random: () => number = Math.random): string {
+  noteIdCounter += 1;
+  return `note-${now}-${noteIdCounter}-${random().toString(36).slice(2, 6)}`;
+}
+
 /** The note written about a quote, if there is one. Each quote has one note at most. */
 export function noteForQuote(notes: readonly Note[], quoteId: string): Note | undefined {
   return notes.find((note) => note.quote?.id === quoteId);
@@ -27,7 +35,7 @@ export function upsertQuoteNote(
   }
   const reference: NoteQuote = { id: quote.id, quote: quote.quote, author: quote.author };
   return [
-    { id: now.getTime().toString(), title: '', content: text, color: 'default', updatedAt, folderId: null, quote: reference },
+    { id: createNoteId(now.getTime()), title: '', content: text, color: 'default', updatedAt, folderId: null, quote: reference },
     ...notes,
   ];
 }

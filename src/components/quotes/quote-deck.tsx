@@ -45,7 +45,7 @@ export function QuoteDeck({
 }: QuoteDeckProps) {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
-  const width = Math.min(useWindowDimensions().width, MaxContentWidth);
+  const width = Math.max(1, Math.min(useWindowDimensions().width, MaxContentWidth));
   const x = useSharedValue(0);
   /** Where the next card comes in from: 1 right, -1 left, 0 not moving. */
   const enterFrom = useSharedValue(0);

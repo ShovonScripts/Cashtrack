@@ -316,7 +316,7 @@ async function restoreAttachments(
         `restored-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}.${extension}`,
       );
       target.create({ overwrite: true });
-      target.write(attachment.data, { encoding: 'base64' });
+      await target.write(attachment.data, { encoding: 'base64' });
       mapping[originalUri] = target.uri;
       createdUris.push(target.uri);
       restored += 1;

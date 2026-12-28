@@ -130,7 +130,7 @@ test('leap years are detected correctly', () => {
 });
 
 test('greeting follows the four time bands', () => {
-  const cases: Array<[number, string]> = [
+  const cases: [number, string][] = [
     [4, 'night'],
     [5, 'morning'],
     [11, 'morning'],

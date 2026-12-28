@@ -79,7 +79,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow CashTrack to access your photos to set your cover and profile picture.",
+          "photosPermission": "Allow CashTrack to access your photos to attach receipts and set your cover or profile picture.",
+          "cameraPermission": "Allow CashTrack to use your camera to take photos of receipts.",
           "microphonePermission": false
         }
       ],

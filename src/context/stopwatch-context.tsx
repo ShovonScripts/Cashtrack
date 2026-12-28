@@ -3,6 +3,7 @@ import { triggerNotificationHaptic } from '@/utils/motion';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { useExpenses } from '@/context/expense-context';
 import { startRinging, stopRinging } from '@/utils/alarm-ringer';
 import { alarmPopup, safely } from '@/utils/alarm-popup';
 import {
@@ -132,6 +133,37 @@ export function StopwatchProvider({ children }: { children: React.ReactNode }) {
   const lastNotificationSecondRef = useRef<number | null>(null);
   /** Hydration runs before syncNative exists; a ref lets it call the latest one. */
   const syncNativeRef = useRef<() => void>(() => {});
+  const { registerResetHandler } = useExpenses();
+
+  useEffect(() => {
+    return registerResetHandler(async () => {
+      const toCancel = [...alarmsRef.current, ...finishedRef.current, ...backgroundRungRef.current];
+      for (const alarm of toCancel) {
+        void cancelQuickAlarmAsync(alarm.id);
+      }
+      stopRinging();
+      void updateNotification(0, false);
+
+      swRef.current = INITIAL_SW;
+      alarmsRef.current = [];
+      finishedRef.current = [];
+      savedRef.current = [];
+      syncRef.current = false;
+      stopwatchStartedByTimerRef.current = false;
+      backgroundRungRef.current = [];
+      lastNotificationSecondRef.current = null;
+
+      setSw(INITIAL_SW);
+      setSeconds(0);
+      setAlarms([]);
+      setFinishedAlarms([]);
+      setRingingIds([]);
+      setSavedTimers([]);
+      setSyncStopwatchState(false);
+
+      await AsyncStorage.multiRemove([STOPWATCH_KEY, ALARMS_KEY]);
+    });
+  }, [registerResetHandler]);
 
   const persistStopwatch = useCallback(() => {
     if (!hydratedRef.current) return;

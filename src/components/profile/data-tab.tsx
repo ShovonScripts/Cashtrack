@@ -38,7 +38,7 @@ async function shareTextFile(fileName: string, contents: string, mimeType: strin
   }
   const file = new File(Paths.cache, fileName);
   file.create({ overwrite: true });
-  file.write(contents);
+  await file.write(contents);
   if (!(await Sharing.isAvailableAsync())) return false;
   await Sharing.shareAsync(file.uri, { mimeType, dialogTitle });
   return true;

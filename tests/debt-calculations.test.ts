@@ -159,3 +159,15 @@ test('reducer: deleting a payment reopens the balance', () => {
   assert.equal(next[0].status, 'active');
   assert.equal(getRemainingBalance(next[0]), 1000);
 });
+
+test('reducer: lowering debt amount to match already-paid total marks it settled', () => {
+  const start = debt({ amount: 1000, payments: [payment({ amount: 400 })], status: 'active' });
+  const next = debtReducer([start], {
+    type: 'UPDATE_DEBT',
+    id: 'd1',
+    changes: { personName: 'Sam', amount: 400, type: 'lent', note: '' },
+  });
+  assert.equal(next[0].status, 'settled');
+  assert.ok(next[0].settledDate);
+  assert.equal(getRemainingBalance(next[0]), 0);
+});

@@ -12,17 +12,9 @@ import {
   insertGoalWithDb,
 } from '@/storage/goal-repository';
 import { getAllIncome, insertIncomeWithDb } from '@/storage/income-repository';
-import type { GoalContribution, MoneyGoal } from '@/types/goal';
-import type { IncomeRecord } from '@/types/income';
-import type { FinancialReminder, ReminderPaymentRecord } from '@/types/reminder';
+import { prepareRelationalRestore, type RelationalSnapshot } from '@/storage/relational-snapshot';
 
-export type RelationalSnapshot = {
-  income: IncomeRecord[];
-  goals: MoneyGoal[];
-  contributions: GoalContribution[];
-  reminders: FinancialReminder[];
-  payments: ReminderPaymentRecord[];
-};
+export type { RelationalSnapshot };
 
 export async function captureRelationalSnapshot(): Promise<RelationalSnapshot> {
   const [income, goals, contributions, reminders, payments] = await Promise.all([
@@ -37,6 +29,7 @@ export async function captureRelationalSnapshot(): Promise<RelationalSnapshot> {
 }
 
 export async function replaceRelationalData(snapshot: RelationalSnapshot): Promise<void> {
+  const ordered = prepareRelationalRestore(snapshot);
   const db = await initDatabase();
   await db.withExclusiveTransactionAsync(async (txn) => {
     await txn.runAsync('DELETE FROM reminder_payments');
@@ -45,20 +38,20 @@ export async function replaceRelationalData(snapshot: RelationalSnapshot): Promi
     await txn.runAsync('DELETE FROM money_goals');
     await txn.runAsync('DELETE FROM income_transactions');
 
-    for (const goal of snapshot.goals) {
+    for (const goal of ordered.goals) {
       await insertGoalWithDb(txn, goal);
     }
-    for (const contribution of snapshot.contributions) {
+    for (const incomeRecord of ordered.income) {
+      await insertIncomeWithDb(txn, incomeRecord);
+    }
+    for (const contribution of ordered.contributions) {
       await insertContributionWithDb(txn, contribution);
     }
-    for (const reminder of snapshot.reminders) {
+    for (const reminder of ordered.reminders) {
       await insertReminderWithDb(txn, reminder);
     }
-    for (const payment of snapshot.payments) {
+    for (const payment of ordered.payments) {
       await insertPaymentWithDb(txn, payment);
-    }
-    for (const incomeRecord of snapshot.income) {
-      await insertIncomeWithDb(txn, incomeRecord);
     }
   });
 }

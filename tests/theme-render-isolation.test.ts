@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/globals */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { act, createContext, createElement, useContext, useState } from 'react';

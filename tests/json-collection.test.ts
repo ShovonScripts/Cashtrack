@@ -14,7 +14,7 @@ import { StorageParseError } from '../src/storage/storage-errors.ts';
 
 class FakeStorage implements KeyValueStorage {
   public readonly store = new Map<string, string>();
-  public readonly writes: Array<{ key: string; value: string }> = [];
+  public readonly writes: { key: string; value: string }[] = [];
 
   constructor(seed: Record<string, string> = {}) {
     for (const [key, value] of Object.entries(seed)) {

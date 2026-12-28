@@ -371,7 +371,7 @@ export default function ReportsScreen() {
         const filename = `CashTrack-${monthLabel.replace(/\s+/g, '-')}.csv`;
         const file = new File(Paths.cache, filename);
         file.create({ overwrite: true });
-        file.write(csvString);
+        await file.write(csvString);
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(file.uri, {
             mimeType: 'text/csv',

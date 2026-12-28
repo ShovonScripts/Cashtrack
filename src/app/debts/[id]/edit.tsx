@@ -10,6 +10,7 @@ import { AmountField, Button, FormField, Screen, SegmentedControl, SkeletonList,
 import { useDebts } from '@/context/debt-context';
 import { usePreferences } from '@/context/expense-context';
 import { Spacing } from '@/constants/theme';
+import { getTotalPaid } from '@/utils/debt';
 import type { DebtRecord, DebtType } from '@/types/debt';
 
 export default function EditDebtScreen() {
@@ -45,7 +46,8 @@ export default function EditDebtScreen() {
 
 function EditDebtForm({ debt }: { debt: DebtRecord }) {
   const { updateDebt } = useDebts();
-  const { country } = usePreferences();
+  const { country, formatAmount } = usePreferences();
+  const totalPaid = getTotalPaid(debt);
 
   const [personName, setPersonName] = useState(() => debt.personName);
   const [amountText, setAmountText] = useState(() => String(debt.amount));
@@ -66,6 +68,10 @@ function EditDebtForm({ debt }: { debt: DebtRecord }) {
   const handleSave = () => {
     if (!isValid) {
       setError('Please provide a valid person name and an amount greater than zero.');
+      return;
+    }
+    if (parsedAmount + 0.005 < totalPaid) {
+      setError(`Amount cannot be less than the ${formatAmount(totalPaid)} already paid.`);
       return;
     }
 
@@ -117,6 +123,7 @@ function EditDebtForm({ debt }: { debt: DebtRecord }) {
             setError('');
           }}
           symbol={country.symbol.trim()}
+          helper={totalPaid > 0 ? `Already paid: ${formatAmount(totalPaid)}` : undefined}
         />
 
         <View style={styles.field}>

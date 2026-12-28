@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { initDatabase } from './db.ts';
 
-const APP_STORAGE_PREFIXES = ['@cashtrack', '@spendly'];
+const APP_STORAGE_PREFIXES = ['@cashtrack', '@spendly', 'cashtrack-stopwatch-', 'cashtrack-quick-alarm'];
 
 /**
  * Removes every key this app owns, including quick tools, cached exchange

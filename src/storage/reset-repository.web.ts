@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const APP_STORAGE_PREFIXES = ['@cashtrack', '@spendly'];
+const APP_STORAGE_PREFIXES = ['@cashtrack', '@spendly', 'cashtrack-stopwatch-', 'cashtrack-quick-alarm'];
 
 export async function clearAuxiliaryData(): Promise<void> {
   const keys = await AsyncStorage.getAllKeys();

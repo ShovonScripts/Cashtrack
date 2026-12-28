@@ -22,17 +22,21 @@ export function debtReducer(state: DebtRecord[], action: DebtAction): DebtRecord
     case 'ADD_DEBT':
       return [action.debt, ...state];
     case 'UPDATE_DEBT':
-      return state.map((debt) =>
-        debt.id === action.id
-          ? {
-              ...debt,
-              ...action.changes,
-              amount: typeof action.changes.amount === 'number' ? roundMoney(action.changes.amount) : debt.amount,
-              date: action.changes.date ?? debt.date,
-              dueDate: action.changes.dueDate !== undefined ? action.changes.dueDate : debt.dueDate,
-            }
-          : debt
-      );
+      return state.map((debt) => {
+        if (debt.id !== action.id) return debt;
+        const nextAmount = typeof action.changes.amount === 'number' ? roundMoney(action.changes.amount) : debt.amount;
+        const totalPaid = getTotalPaid(debt);
+        const isNowSettled = debt.status === 'settled' || totalPaid >= nextAmount;
+        return {
+          ...debt,
+          ...action.changes,
+          amount: nextAmount,
+          date: action.changes.date ?? debt.date,
+          dueDate: action.changes.dueDate !== undefined ? action.changes.dueDate : debt.dueDate,
+          status: isNowSettled ? ('settled' as const) : ('active' as const),
+          settledDate: isNowSettled ? (debt.settledDate ?? new Date().toISOString()) : debt.settledDate,
+        };
+      });
     case 'DELETE_DEBT':
       return state.filter((debt) => debt.id !== action.id);
     case 'SETTLE_DEBT':

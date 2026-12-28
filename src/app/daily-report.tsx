@@ -109,7 +109,7 @@ export default function DailyReportScreen() {
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>CashTrack Daily Report — ${dateLabel}</title>
+  <title>CashTrack Daily Report — ${escapeHtml(dateLabel)}</title>
   <style>
     @page { size: A4; margin: 16mm 14mm; }
     body { font: 11px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; color: #1e1e2d; margin: 0; background: #fff; }
@@ -138,25 +138,25 @@ export default function DailyReportScreen() {
       <div style="font-size: 9px; color: #6e6e80; text-transform: uppercase; font-weight: 700;">Daily Expense Report</div>
     </div>
     <div style="text-align: right;">
-      <h1 style="margin: 0; font-size: 18px;">${dateLabel}</h1>
-      <div style="font-size: 9px; color: #737385;">Generated: ${new Date().toLocaleString()}</div>
+      <h1 style="margin: 0; font-size: 18px;">${escapeHtml(dateLabel)}</h1>
+      <div style="font-size: 9px; color: #737385;">Generated: ${escapeHtml(new Date().toLocaleString())}</div>
     </div>
   </div>
 
   <div class="hero">
-    <div class="hero-label">Total Spent on ${dateLabel}</div>
-    <div class="hero-value">${formatAmount(total)}</div>
+    <div class="hero-label">Total Spent on ${escapeHtml(dateLabel)}</div>
+    <div class="hero-value">${escapeHtml(formatAmount(total))}</div>
     <div style="font-size: 11px; color: #c0d0ff; margin-top: 4px;">${transactionCount} ${transactionCount === 1 ? 'transaction' : 'transactions'} recorded</div>
   </div>
 
   <div class="stats">
     <div class="stat">
       <div class="stat-lbl">Largest Expense</div>
-      <div class="stat-val">${formatAmount(largestExpense)}</div>
+      <div class="stat-val">${escapeHtml(formatAmount(largestExpense))}</div>
     </div>
     <div class="stat">
       <div class="stat-lbl">Average Transaction</div>
-      <div class="stat-val">${formatAmount(avgExpense)}</div>
+      <div class="stat-val">${escapeHtml(formatAmount(avgExpense))}</div>
     </div>
     <div class="stat">
       <div class="stat-lbl">Top Category</div>

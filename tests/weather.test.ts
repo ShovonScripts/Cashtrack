@@ -5,8 +5,6 @@ import {
   getWeatherConditionDetails,
   getFinancialWeatherTip,
   getWeatherBackgroundColor,
-  formatTemperature,
-  parseOpenMeteo,
   fetchLiveWeatherData,
   type WeatherConditionType,
 } from '../src/utils/weather.ts';

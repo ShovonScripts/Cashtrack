@@ -421,6 +421,10 @@ export function ExpenseProvider({ children }: { children: ReactNode }) {
 
     if (target?.recurringParentId && parent?.recurringFrequency) {
       const periodKey = getRecurringPeriodKey(new Date(target.date), parent.recurringFrequency);
+      skippedPeriodsRef.current = {
+        ...skippedPeriodsRef.current,
+        [parent.id]: new Set([...(skippedPeriodsRef.current[parent.id] ?? []), periodKey]),
+      };
       try {
         await skipRecurringPeriod('expense', parent.id, periodKey);
       } catch (error) {
@@ -699,6 +703,7 @@ export function ExpenseProvider({ children }: { children: ReactNode }) {
 
     expensesRef.current = [];
     preferencesRef.current = DEFAULT_PREFERENCES;
+    skippedPeriodsRef.current = {};
     dispatch({ type: 'HYDRATE', expenses: [] });
     setPreferences(DEFAULT_PREFERENCES);
     lastSavedExpensesRef.current = JSON.stringify([]);

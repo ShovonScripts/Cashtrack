@@ -8,6 +8,7 @@ import {
   hasForeignKey,
   type ForeignKeyInfo,
 } from '../src/storage/relational-migration.ts';
+import { prepareRelationalRestore } from '../src/storage/relational-snapshot.ts';
 
 const LEGACY_SCHEMA_SQL = `
   CREATE TABLE income_transactions (
@@ -135,4 +136,118 @@ test('reminder payments rebuild preserves rows and adds a cascading key', () => 
     id: string;
   }[];
   assert.deepEqual(remaining.map((row) => ({ ...row })), [{ id: 'payment-2' }]);
+});
+
+test('prepareRelationalRestore sanitizes orphaned children while preserving auto-save contributions', () => {
+  const prepared = prepareRelationalRestore({
+    goals: [
+      {
+        id: 'goal-1',
+        title: 'Emergency',
+        targetAmount: 500,
+        startDate: '2026-10-01',
+        deadlineDate: null,
+        frequency: 'monthly',
+        status: 'active',
+        potType: 'emergency',
+        allocationType: 'percentage',
+        allocationPercent: 10,
+        icon: 'piggy-bank',
+      },
+    ],
+    income: [
+      { id: 'income-1', amount: 1000, date: '2026-10-01', note: 'Salary' },
+    ],
+    contributions: [
+      { id: 'c-valid', goalId: 'goal-1', amount: 100, date: '2026-10-01', note: 'Auto', sourceIncomeId: 'income-1' },
+      { id: 'c-orphan-goal', goalId: 'missing-goal', amount: 50, date: '2026-10-02', note: 'Orphan', sourceIncomeId: null },
+      { id: 'c-orphan-income', goalId: 'goal-1', amount: 25, date: '2026-10-03', note: 'Old', sourceIncomeId: 'missing-income' },
+    ],
+    reminders: [
+      {
+        id: 'rem-1',
+        title: 'Rent',
+        amount: 400,
+        isVariableAmount: false,
+        category: 'Rent',
+        dueDate: '2026-10-05',
+        repeatType: 'monthly',
+        status: 'upcoming',
+        notes: '',
+        paidAmountCurrentCycle: 0,
+        isAlarm: false,
+        createdAt: '2026-10-01',
+        updatedAt: '2026-10-01',
+      },
+    ],
+    payments: [
+      { id: 'pay-valid', reminderId: 'rem-1', amount: 400, paidDate: '2026-10-05', createdAt: '2026-10-05' },
+      { id: 'pay-orphan', reminderId: 'missing-rem', amount: 50, paidDate: '2026-10-06', createdAt: '2026-10-06' },
+    ],
+  });
+
+  assert.deepEqual(
+    prepared.contributions.map((c) => ({ id: c.id, sourceIncomeId: c.sourceIncomeId })),
+    [
+      { id: 'c-valid', sourceIncomeId: 'income-1' },
+      { id: 'c-orphan-income', sourceIncomeId: null },
+    ],
+  );
+  assert.deepEqual(
+    prepared.payments.map((p) => p.id),
+    ['pay-valid'],
+  );
+
+  // Verify inserting in parent-before-child order succeeds with foreign_keys = ON.
+  const db = createLegacyDb();
+  db.exec('PRAGMA foreign_keys = OFF;');
+  db.exec(buildGoalContributionsRebuildSql());
+  db.exec(buildReminderPaymentsRebuildSql());
+  db.exec('PRAGMA foreign_keys = ON;');
+  db.exec('DELETE FROM reminder_payments; DELETE FROM financial_reminders; DELETE FROM goal_contributions; DELETE FROM money_goals; DELETE FROM income_transactions;');
+
+  for (const goal of prepared.goals) {
+    db.prepare('INSERT INTO money_goals (id, title, target_amount, start_date, deadline_date, frequency, status) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+      goal.id,
+      goal.title,
+      goal.targetAmount,
+      goal.startDate,
+      goal.deadlineDate ?? null,
+      goal.frequency,
+      goal.status,
+    );
+  }
+  for (const inc of prepared.income) {
+    db.prepare('INSERT INTO income_transactions (id, amount, date, note) VALUES (?, ?, ?, ?)').run(
+      inc.id,
+      inc.amount,
+      inc.date,
+      inc.note,
+    );
+  }
+  for (const contrib of prepared.contributions) {
+    db.prepare('INSERT INTO goal_contributions (id, goal_id, amount, date, note, source_income_id) VALUES (?, ?, ?, ?, ?, ?)').run(
+      contrib.id,
+      contrib.goalId,
+      contrib.amount,
+      contrib.date,
+      contrib.note,
+      contrib.sourceIncomeId ?? null,
+    );
+  }
+  for (const rem of prepared.reminders) {
+    db.prepare('INSERT INTO financial_reminders (id, title) VALUES (?, ?)').run(rem.id, rem.title);
+  }
+  for (const pay of prepared.payments) {
+    db.prepare('INSERT INTO reminder_payments (id, reminder_id, amount, paid_date, created_at) VALUES (?, ?, ?, ?, ?)').run(
+      pay.id,
+      pay.reminderId,
+      pay.amount,
+      pay.paidDate,
+      pay.createdAt,
+    );
+  }
+
+  const count = db.prepare('SELECT COUNT(*) AS count FROM goal_contributions').get() as { count: number };
+  assert.equal(count.count, 2);
 });

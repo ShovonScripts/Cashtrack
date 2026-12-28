@@ -37,7 +37,7 @@ export async function writeRestoreJournal(data: BackupData): Promise<void> {
   const temp = tempFile();
   if (temp.exists) temp.delete();
   temp.create({ overwrite: true });
-  temp.write(serializeRestoreJournal(data));
+  await temp.write(serializeRestoreJournal(data));
   await temp.move(journalFile(), { overwrite: true });
 }
 

@@ -110,6 +110,26 @@ export default function QuotesScreen() {
     toast.show({ message: 'Saved in Notes', duration: 2500 });
   };
 
+  const openNoteInEditor = (item: Note) => {
+    const quoteId = current.id;
+    const draft = drafts[quoteId];
+    const hasUnsavedForCurrent = draft !== undefined && draft.trim() !== item.content.trim();
+    const proceed = () => {
+      setDrafts(({ [quoteId]: _dropped, ...rest }) => rest);
+      router.push({ pathname: '/notes-edit', params: { id: item.id } });
+    };
+    if (hasUnsavedForCurrent) {
+      confirmAction(
+        'Open in Notes without saving?',
+        'What you typed here has not been saved and will be discarded.',
+        proceed,
+        'Discard & open',
+      );
+      return;
+    }
+    proceed();
+  };
+
   const hasUnsavedNote = Object.entries(drafts).some(
     ([id, text]) => text.trim() !== (noteForQuote(notes, id)?.content ?? '').trim(),
   );
@@ -206,7 +226,7 @@ export default function QuotesScreen() {
         loadError={notesLoadError}
         onChangeDraft={(text) => setDrafts((all) => ({ ...all, [current.id]: text }))}
         onSave={saveNoteText}
-        onOpenNote={(item) => router.push({ pathname: '/notes-edit', params: { id: item.id } })}
+        onOpenNote={openNoteInEditor}
       />
 
       <ThemedText type="defaultBold" accessibilityRole="header">

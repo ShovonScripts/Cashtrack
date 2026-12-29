@@ -91,7 +91,7 @@ export async function replaceNoteFolders(folders: NoteFolder[]): Promise<void> {
   await AsyncStorage.setItem(NOTE_FOLDERS_STORAGE_KEY, JSON.stringify(folders));
 }
 
-/** Removes every note. Used by the full "reset all data" flow. */
+/** Removes every note and note folder. Used by the full "reset all data" flow. */
 export async function clearNotes(): Promise<void> {
-  await AsyncStorage.removeItem(NOTES_STORAGE_KEY);
+  await AsyncStorage.multiRemove([NOTES_STORAGE_KEY, NOTE_FOLDERS_STORAGE_KEY]);
 }

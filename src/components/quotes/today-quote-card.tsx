@@ -19,6 +19,8 @@ type TodayQuoteCardProps = {
   onToggleSave: () => void;
   onShare: () => void;
   onCopy: () => void;
+  /** True for peeking cards behind the active card: no shadow, handlers or entrance animation. */
+  decorative?: boolean;
 };
 
 /**
@@ -36,12 +38,13 @@ export function TodayQuoteCard({
   onToggleSave,
   onShare,
   onCopy,
+  decorative = false,
 }: TodayQuoteCardProps) {
   const reduceMotion = useReducedMotion();
   const topic = quote.topics[0];
 
   return (
-    <View style={styles.shell}>
+    <View style={[styles.shell, !decorative && styles.shellElevated]}>
       <LinearGradient
         colors={[LaunchQuoteColors.base, LaunchQuoteColors.mid, LaunchQuoteColors.edge]}
         locations={[0, 0.62, 1]}
@@ -50,6 +53,14 @@ export function TodayQuoteCard({
         style={StyleSheet.absoluteFill}
       />
       <View pointerEvents="none" style={styles.glow} />
+      <View pointerEvents="none" style={styles.glowBottom} />
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.watermark}>
+        <MaterialCommunityIcons name="format-quote-close" size={104} color={LaunchQuoteColors.chip} />
+      </View>
 
       <View style={styles.header}>
         <View style={styles.eyebrowRow}>
@@ -64,17 +75,22 @@ export function TodayQuoteCard({
       </View>
 
       <Pressable
-        onPress={onNext}
-        onLongPress={onCopy}
+        disabled={decorative}
+        onPress={decorative ? undefined : onNext}
+        onLongPress={decorative ? undefined : onCopy}
         delayLongPress={350}
         accessibilityRole="button"
         accessibilityLabel={`Quote ${position}: ${quote.quote} By ${quote.author}.`}
         accessibilityHint="Shows the next quote. Long press to copy"
-        accessibilityActions={[{ name: 'longpress', label: 'Copy quote' }]}
-        onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === 'longpress') onCopy();
-        }}
-        style={styles.quoteBody}>
+        accessibilityActions={decorative ? undefined : [{ name: 'longpress', label: 'Copy quote' }]}
+        onAccessibilityAction={
+          decorative
+            ? undefined
+            : (event) => {
+                if (event.nativeEvent.actionName === 'longpress') onCopy();
+              }
+        }
+        style={({ pressed }) => [styles.quoteBody, !decorative && pressed && styles.quotePressed]}>
         <View style={styles.quoteAccent} />
         <View style={styles.quoteColumn}>
           <Text style={styles.quote} maxFontSizeMultiplier={1.3}>
@@ -101,14 +117,15 @@ export function TodayQuoteCard({
         )}
         <View style={styles.actions}>
           <Pressable
-            onPress={onToggleSave}
+            disabled={decorative}
+            onPress={decorative ? undefined : onToggleSave}
             accessibilityRole="button"
             accessibilityState={{ selected: saved }}
             accessibilityLabel={saved ? 'Remove from saved quotes' : 'Save quote'}
-            style={({ pressed }) => [styles.pill, saved && styles.pillSaved, pressed && styles.pillPressed]}>
+            style={({ pressed }) => [styles.pill, saved && styles.pillSaved, !decorative && pressed && styles.pillPressed]}>
             <Animated.View
               key={saved ? 'saved' : 'unsaved'}
-              entering={reduceMotion ? undefined : ZoomIn.springify().damping(12)}>
+              entering={decorative || reduceMotion ? undefined : ZoomIn.springify().damping(12)}>
               <MaterialCommunityIcons
                 name={saved ? 'heart' : 'heart-outline'}
                 size={17}
@@ -120,10 +137,11 @@ export function TodayQuoteCard({
             </Text>
           </Pressable>
           <Pressable
-            onPress={onShare}
+            disabled={decorative}
+            onPress={decorative ? undefined : onShare}
             accessibilityRole="button"
             accessibilityLabel="Share quote"
-            style={({ pressed }) => [styles.pill, pressed && styles.pillPressed]}>
+            style={({ pressed }) => [styles.pill, !decorative && pressed && styles.pillPressed]}>
             <MaterialCommunityIcons name="share-variant" size={16} color={LaunchQuoteColors.muted} />
             <Text style={styles.pillText} maxFontSizeMultiplier={1.3}>
               Share
@@ -138,10 +156,14 @@ export function TodayQuoteCard({
 const styles = StyleSheet.create({
   shell: {
     borderRadius: Radius.xlarge,
+    borderWidth: 1,
+    borderColor: LaunchQuoteColors.hairline,
     overflow: 'hidden',
     padding: Spacing.three + 4,
     gap: Spacing.three,
     backgroundColor: LaunchQuoteColors.base,
+  },
+  shellElevated: {
     ...Elevation.medium,
   },
   glow: {
@@ -152,6 +174,20 @@ const styles = StyleSheet.create({
     top: -90,
     right: -70,
     backgroundColor: LaunchQuoteColors.glowCyan,
+  },
+  glowBottom: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    bottom: -100,
+    left: -70,
+    backgroundColor: LaunchQuoteColors.glowViolet,
+  },
+  watermark: {
+    position: 'absolute',
+    top: Spacing.two,
+    right: Spacing.two,
   },
   header: {
     flexDirection: 'row',
@@ -179,9 +215,12 @@ const styles = StyleSheet.create({
   },
   // Room for three lines, so the page below does not jump between short and long quotes.
   quoteBody: {
-    minHeight: 122,
+    minHeight: 130,
     flexDirection: 'row',
     gap: Spacing.three,
+  },
+  quotePressed: {
+    opacity: 0.92,
   },
   quoteAccent: {
     width: 3,

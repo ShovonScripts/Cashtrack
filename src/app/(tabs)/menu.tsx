@@ -87,12 +87,12 @@ export default function MenuScreen() {
       },
       {
         id: 'calendar',
-        title: 'Bills Calendar',
-        subtitle: 'Bills and renewals by date',
+        title: 'Calendar',
+        subtitle: 'Notes, reminders, special days and bills',
         icon: 'calendar',
         color: FeatureColors.indigo,
-        route: '/bills/calendar',
-        keywords: 'calendar schedule renewal subscription month',
+        route: '/calendar',
+        keywords: 'calendar schedule note reminder special anniversary birthday task bill renewal month',
       },
       {
         id: 'debts',

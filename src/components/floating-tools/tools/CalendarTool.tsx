@@ -163,13 +163,13 @@ export function CalendarTool({ onNavigate }: { onNavigate?: () => void }) {
       <Pressable
         onPress={() => {
           onNavigate?.();
-          router.push('/bills/calendar');
+          router.push('/calendar');
         }}
         accessibilityRole="button"
-        accessibilityLabel="Open full renewal calendar"
+        accessibilityLabel="Open full calendar"
         style={[styles.fullCalendarBtn, { backgroundColor: theme.cardMuted }]}>
         <MaterialCommunityIcons name="calendar-month" size={16} color={theme.accent} />
-        <ThemedText type="smallBold" style={{ color: theme.accent }}>Open Full Renewal Calendar →</ThemedText>
+        <ThemedText type="smallBold" style={{ color: theme.accent }}>Open Full Calendar →</ThemedText>
       </Pressable>
     </View>
   );

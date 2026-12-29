@@ -315,6 +315,7 @@ function Navigation() {
         <Stack.Screen name="stopwatch" options={{ title: 'Stopwatch & Timer' }} />
         <Stack.Screen name="currency" options={{ title: 'Currency Converter' }} />
         <Stack.Screen name="notes" options={{ title: 'Notes' }} />
+        <Stack.Screen name="calendar" options={{ title: 'Calendar' }} />
         <Stack.Screen name="todo" options={{ title: 'To-Do List' }} />
         <Stack.Screen name="quotes" options={{ title: 'Quotes' }} />
         <Stack.Screen name="notes-add" options={{ title: 'New Note', presentation: 'modal' }} />

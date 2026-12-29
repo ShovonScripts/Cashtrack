@@ -80,8 +80,8 @@ const TOOLS: readonly ToolInfo[] = [
   {
     key: 'calendar',
     label: 'Calendar',
-    title: 'Bills Calendar',
-    subtitle: 'Bills by date',
+    title: 'Calendar',
+    subtitle: 'Notes, reminders & bills',
     icon: 'calendar-month-outline',
     hue: FeatureColors.slate,
   },

@@ -24,6 +24,7 @@ import { MoneyOverview, MoneyPlanSummaryCard } from '@/components/dashboard/mone
 import { QuickActions } from '@/components/dashboard/quick-actions';
 import { UpcomingBillsWidget } from '@/components/dashboard/upcoming-bills-widget';
 import { SpendingAdvisor } from '@/components/dashboard/spending-advisor';
+import { CalendarEdgeHandle } from '@/components/dashboard/calendar-edge-handle';
 import { triggerHaptic } from '@/utils/haptics';
 
 const RECENT_LIMIT = 5;
@@ -166,10 +167,11 @@ export default function DashboardScreen() {
   };
 
   return (
-    <ScrollView
-      style={styles.scrollView}
-      contentContainerStyle={[styles.contentContainer, { paddingTop: 0 }]}
-      showsVerticalScrollIndicator={false}>
+    <View style={styles.root}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[styles.contentContainer, { paddingTop: 0 }]}
+        showsVerticalScrollIndicator={false}>
       {/* Facebook Mobile Cover Header taking full top space */}
       <FacebookCoverHeader
         profile={profile}
@@ -361,15 +363,18 @@ export default function DashboardScreen() {
           Small steps make a clearer picture.
         </ThemedText>
       </View>
-      <OnboardingModal
-        visible={!hasCompletedOnboarding && !isLoading}
-        onClose={() => setHasCompletedOnboarding(true)}
-      />
-    </ScrollView>
+        <OnboardingModal
+          visible={!hasCompletedOnboarding && !isLoading}
+          onClose={() => setHasCompletedOnboarding(true)}
+        />
+      </ScrollView>
+      <CalendarEdgeHandle />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   scrollView: { flex: 1 },
   contentContainer: { flexGrow: 1, paddingBottom: Spacing.four },
   container: {

@@ -66,7 +66,7 @@ export const QUICK_ACTION_CATALOG: readonly QuickActionDefinition[] = [
   { id: 'gift', label: 'Gift', hint: 'Add a gift you received', icon: 'gift-outline', route: '/gifts/add', colorKey: 'rose', group: 'money' },
   { id: 'pot', label: 'Save', hint: 'Add a savings pot', icon: 'piggy-bank-outline', route: '/goals/add', colorKey: 'leaf', group: 'money' },
   { id: 'goals', label: 'Pots', hint: 'Open Money Plan & Pots', icon: 'piggy-bank', route: '/goals', colorKey: 'leaf', group: 'money' },
-  { id: 'calendar', label: 'Calendar', hint: 'Open Bills Calendar', icon: 'calendar-month-outline', route: '/bills/calendar', colorKey: 'indigo', group: 'money' },
+  { id: 'calendar', label: 'Calendar', hint: 'Open Calendar & Planner', icon: 'calendar-month-outline', route: '/calendar', colorKey: 'indigo', group: 'tool' },
 
   // Insights & limits
   { id: 'budgets', label: 'Budgets', hint: 'Open Category Limits', icon: 'chart-arc', route: '/budgets', colorKey: 'orchid', group: 'insight' },

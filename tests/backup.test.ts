@@ -178,6 +178,100 @@ describe('backup round trip', () => {
     assert.deepEqual(parsed.data.savedQuotes, [savedQuote]);
   });
 
+  it('keeps calendar notes, reminders, and special days through a round trip', () => {
+    const calendarEntries = [
+      {
+        id: 'cal-note-1',
+        kind: 'note' as const,
+        dateKey: '2026-12-29',
+        title: 'Reflection',
+        content: 'Great year',
+        color: 'green' as const,
+        createdAt: '2026-12-29T08:00:00.000Z',
+        updatedAt: '2026-12-29T08:00:00.000Z',
+      },
+      {
+        id: 'cal-rem-1',
+        kind: 'reminder' as const,
+        dateKey: '2026-12-30',
+        title: 'Doctor',
+        notes: 'Bring lab reports',
+        time: '14:30',
+        repeat: 'monthly' as const,
+        notifyBefore: '1h' as const,
+        completed: false,
+        completedDates: ['2026-12-30'],
+        createdAt: '2026-12-29T08:00:00.000Z',
+        updatedAt: '2026-12-29T08:00:00.000Z',
+      },
+      {
+        id: 'cal-spec-1',
+        kind: 'special' as const,
+        title: 'Ammu Birthday',
+        occasion: 'birthday' as const,
+        month: 5,
+        day: 14,
+        year: null,
+        startYear: 1972,
+        repeatYearly: true,
+        notifyOnDay: true,
+        notifyDayBefore: false,
+        note: 'Order cake',
+        createdAt: '2026-12-29T08:00:00.000Z',
+        updatedAt: '2026-12-29T08:00:00.000Z',
+      },
+    ];
+    const parsed = parseBackup(serializeBackup(buildFile({ ...buildData(), calendarEntries })));
+    assert.deepEqual(parsed.data.calendarEntries, calendarEntries);
+
+    const legacy = buildData();
+    delete legacy.calendarEntries;
+    assert.deepEqual(parseBackup(serializeBackup(buildFile(legacy))).data.calendarEntries, []);
+  });
+
+  it('rejects malformed or duplicate calendar entries', () => {
+    assert.throws(
+      () =>
+        parseBackup(
+          serializeBackup(
+            buildFile({
+              ...buildData(),
+              calendarEntries: [
+                {
+                  id: 'bad-time',
+                  kind: 'reminder',
+                  dateKey: '2026-12-29',
+                  title: 'Test',
+                  notes: '',
+                  time: '25:99',
+                  repeat: 'none',
+                  completed: false,
+                  createdAt: '2026-12-29T08:00:00.000Z',
+                  updatedAt: '2026-12-29T08:00:00.000Z',
+                },
+              ],
+            }),
+          ),
+        ),
+      BackupParseError,
+    );
+
+    const dup = {
+      id: 'dup-id',
+      kind: 'note' as const,
+      dateKey: '2026-12-29',
+      title: 'A',
+      content: 'B',
+      color: 'default' as const,
+      createdAt: '2026-12-29T08:00:00.000Z',
+      updatedAt: '2026-12-29T08:00:00.000Z',
+    };
+    assert.throws(
+      () => parseBackup(serializeBackup(buildFile({ ...buildData(), calendarEntries: [dup, dup] }))),
+      BackupParseError,
+    );
+  });
+
   it('keeps gifts and custom gift categories through a round trip', () => {
     const gift = {
       id: 'gift-1',

@@ -21,6 +21,7 @@ import {
   cancelCalendarMomentNotificationsAsync,
   scheduleUpcomingCalendarMomentsAsync,
 } from '@/utils/calendar-moment-notifications';
+import { syncCalendarEntryNotificationsAsync } from '@/utils/calendar-entry-notifications';
 import { confirmDelete, notify } from '@/utils/confirm';
 import { cancelQuoteNotificationsAsync, scheduleDailyQuoteNotificationsAsync } from '@/utils/quote-notifications';
 import { recoverPendingRestore } from '@/storage/backup-service';
@@ -123,8 +124,13 @@ function Navigation() {
   }, [enableCalendarMoments]);
 
   useEffect(() => {
+    void syncCalendarEntryNotificationsAsync().catch(() => {});
+  }, []);
+
+  useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
+        void syncCalendarEntryNotificationsAsync().catch(() => {});
         if (enableDailyQuotes) {
           void scheduleDailyQuoteNotificationsAsync(quoteTopics).catch(() => {});
         }

@@ -17,7 +17,11 @@ export const IOS_PENDING_NOTIFICATION_LIMIT = 64;
 /** Each bill gets three: three days before, the day before, and on the day. */
 export const NOTIFICATIONS_PER_BILL = 3;
 /** Upcoming calendar moments scheduled at once. */
-export const CALENDAR_MOMENT_SLOTS = 8;
+export const CALENDAR_MOMENT_SLOTS = 5;
+/** Upcoming personal calendar reminder and special-day alerts on iOS. */
+export const CALENDAR_ENTRY_SLOTS_IOS = 5;
+/** Upcoming personal calendar reminder and special-day alerts on Android. */
+export const CALENDAR_ENTRY_SLOTS_ANDROID = 24;
 /** One per running quick timer. */
 export const QUICK_ALARM_SLOTS = MAX_ACTIVE_ALARMS;
 
@@ -28,8 +32,13 @@ export function dailyNudgeDays(platform: string): number {
   return platform === 'ios' ? NUDGE_DAYS.ios : NUDGE_DAYS.other;
 }
 
+/** Max upcoming calendar reminder and special-day alerts to schedule on this platform. */
+export function calendarEntrySlots(platform: string): number {
+  return platform === 'ios' ? CALENDAR_ENTRY_SLOTS_IOS : CALENDAR_ENTRY_SLOTS_ANDROID;
+}
+
 /** How many bills can keep all three reminders pending on iOS alongside everything else. */
 export function billsThatFitOnIos(nudgeDays: number = dailyNudgeDays('ios')): number {
-  const fixed = 2 * nudgeDays + CALENDAR_MOMENT_SLOTS + QUICK_ALARM_SLOTS;
+  const fixed = 2 * nudgeDays + CALENDAR_MOMENT_SLOTS + CALENDAR_ENTRY_SLOTS_IOS + QUICK_ALARM_SLOTS;
   return Math.max(0, Math.floor((IOS_PENDING_NOTIFICATION_LIMIT - fixed) / NOTIFICATIONS_PER_BILL));
 }

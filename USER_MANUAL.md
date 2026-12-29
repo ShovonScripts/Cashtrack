@@ -883,7 +883,13 @@ Live weather needs location permission and a connection. Without them, CashTrack
 
 ### 12.7 Calendar
 
-The Calendar tool in the floating menu opens the bill and renewal calendar.
+Open **More → Calendar**, tap **Calendar** in Quick Actions, use the draggable **Calendar handle** on the Home screen edge (drag it to either side and any height), or tap **Open Full Calendar →** inside the Floating Tools calendar widget.
+
+- Swipe left or right on the monthly grid to switch months; tap **Jump to Today** to return to today.
+- Colour-coded date cells and dots distinguish **Special Days** (rose), **Personal Reminders** (amber), **Notes** (teal), **Tasks** (violet), **Bills** (accent, or red when overdue), and **Debts** (crimson).
+- Filter by category with the chip bar (**All**, **Special Days**, **Reminders**, **Notes**, **Tasks**, **Bills**).
+- Add **Notes** (silent, coloured, no alarm), **Personal Reminders** (time, repeat schedule, optional alert timing, and per-day done toggle), **Special Days** (Birthday, Anniversary, Milestone, Holiday, or Other with yearly repeat and optional day-of / day-before alerts), or **Tasks** pinned to that date.
+- Existing **To-Do** tasks, **Bills**, and active **Debt** due dates appear automatically, and all calendar notes, reminders, and special days are included in **Backup & Restore**.
 
 ---
 
@@ -1366,7 +1372,7 @@ Contributions are tracked inside the pot. They do not automatically reduce your 
 | Pots and goals | **More → Money Plan & Pots** |
 | Debts | **Menu Hub → Debts & IOUs** |
 | Bills | **Menu Hub → Bills & Reminders** |
-| Bill calendar | **Menu Hub → Bill & Renewal Calendar** |
+| Calendar | **More → Calendar** or Home edge handle |
 | Subscriptions | **Menu Hub → Subscriptions & Recurring Hub** |
 | Categories | **Menu Hub → Categories Manager** |
 | Notes | **Menu Hub → Keep Notes** |

@@ -22,6 +22,11 @@ import {
   replaceNoteFolders,
   replaceNotes,
 } from '@/storage/notes-storage';
+import {
+  CALENDAR_ENTRIES_STORAGE_KEY,
+  getCalendarEntriesStrict,
+  replaceCalendarEntries,
+} from '@/storage/calendar-storage';
 import { getTodosStrict, replaceTodos, TODOS_STORAGE_KEY } from '@/storage/todo-storage';
 import {
   getSavedQuotesStrict,
@@ -46,6 +51,10 @@ import type { DebtRecord } from '@/types/debt';
 import type { Expense } from '@/types/expense';
 import type { UserPreferences } from '@/types/preferences';
 import { deleteLocalFile } from '@/utils/local-file';
+import {
+  cancelCalendarEntryNotificationsAsync,
+  syncCalendarEntryNotificationsAsync,
+} from '@/utils/calendar-entry-notifications';
 import { cancelAllReminderNotificationsAsync } from '@/utils/reminder-notifications';
 import { applyRestoreWithRollback, RestoreRollbackError } from '@/utils/restore-rollback';
 import { runWithSaveQueueLock } from '@/utils/save-queue';
@@ -77,6 +86,7 @@ const BACKUP_STORAGE_KEYS = [
   DEBT_STORAGE_KEY,
   NOTES_STORAGE_KEY,
   NOTE_FOLDERS_STORAGE_KEY,
+  CALENDAR_ENTRIES_STORAGE_KEY,
   TODOS_STORAGE_KEY,
   SAVED_QUOTES_STORAGE_KEY,
   GIFTS_STORAGE_KEY,
@@ -218,6 +228,7 @@ export async function createBackup(snapshot: BackupSnapshot = {}): Promise<Backu
     storedPreferences,
     notes,
     noteFolders,
+    calendarEntries,
     todos,
     savedQuotes,
     gifts,
@@ -235,6 +246,7 @@ export async function createBackup(snapshot: BackupSnapshot = {}): Promise<Backu
     snapshot.preferences === undefined ? loadPreferences() : Promise.resolve(null),
     getNotesStrict(),
     getNoteFoldersStrict(),
+    getCalendarEntriesStrict(),
     getTodosStrict(),
     getSavedQuotesStrict(),
     getGiftsStrict(),
@@ -259,6 +271,7 @@ export async function createBackup(snapshot: BackupSnapshot = {}): Promise<Backu
     preferences,
     notes,
     noteFolders,
+    calendarEntries,
     todos,
     savedQuotes,
     gifts,
@@ -420,6 +433,7 @@ async function applyRestoreData(data: BackupData): Promise<void> {
   await saveDebts(data.debts);
   await replaceNotes(data.notes);
   await replaceNoteFolders(data.noteFolders ?? []);
+  await replaceCalendarEntries(data.calendarEntries ?? []);
   await replaceTodos(data.todos ?? []);
   await replaceSavedQuotes(data.savedQuotes ?? []);
   await replaceGifts(data.gifts ?? []);
@@ -476,6 +490,8 @@ export async function restoreBackup(raw: string): Promise<RestoreSummary> {
     // Old reminders are gone, so their scheduled notifications must not fire.
     // The reminders provider reschedules the restored active bills afterwards.
     await cancelAllReminderNotificationsAsync();
+    await cancelCalendarEntryNotificationsAsync();
+    await syncCalendarEntryNotificationsAsync(data.calendarEntries ?? []);
 
     // The previous data set is gone for good, so its images would otherwise
     // stay in the sandbox forever.
@@ -526,6 +542,8 @@ export async function recoverPendingRestore(): Promise<boolean> {
   });
 
   await cancelAllReminderNotificationsAsync();
+  await cancelCalendarEntryNotificationsAsync();
+  await syncCalendarEntryNotificationsAsync(data.calendarEntries ?? []);
   return true;
 }
 

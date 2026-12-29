@@ -10,6 +10,13 @@ import type {
 } from '@/types/goal';
 import type { IncomeRecord } from '@/types/income';
 import type { Note, NoteColor, NoteFolder } from '@/types/note';
+import type {
+  CalendarEntry,
+  CalendarNotifyBefore,
+  CalendarRepeat,
+  CalendarSpecialOccasion,
+} from '@/types/calendar';
+import { isValidTime24, normalizeCalendarEntry, parseDateKey } from './calendar.ts';
 import type { TodoCategory, TodoItem, TodoPriority } from '@/types/todo';
 import type { SavedQuote } from '@/types/saved-quote';
 import type { GiftCategory, ReceivedGift } from '@/types/gift';
@@ -49,6 +56,8 @@ export type BackupData = {
   notes: Note[];
   /** Absent in backups made before note folders existed. */
   noteFolders?: NoteFolder[];
+  /** Absent in backups made before the unified Calendar existed. */
+  calendarEntries?: CalendarEntry[];
   todos?: TodoItem[];
   /** Absent in backups made before saved quotes existed. */
   savedQuotes?: SavedQuote[];
@@ -279,6 +288,112 @@ function parseNoteFolder(raw: unknown, index: number): NoteFolder {
     icon: asNonEmptyString(row.icon, `${label} icon`),
     hue: asNonEmptyString(row.hue, `${label} colour`),
   };
+}
+
+const CALENDAR_REPEATS: readonly CalendarRepeat[] = ['none', 'daily', 'weekly', 'monthly', 'yearly'];
+const CALENDAR_NOTIFY_BEFORE: readonly CalendarNotifyBefore[] = ['none', 'at-time', '15m', '1h', '1d'];
+const CALENDAR_OCCASIONS: readonly CalendarSpecialOccasion[] = ['birthday', 'anniversary', 'milestone', 'holiday', 'other'];
+
+function asCalendarDateKey(value: unknown, label: string): string {
+  const key = asNonEmptyString(value, label);
+  if (!parseDateKey(key)) fail(`${label} is invalid.`);
+  return key;
+}
+
+function parseCalendarEntry(raw: unknown, index: number): CalendarEntry {
+  const label = `Calendar entry ${index + 1}`;
+  const row = asRecord(raw, label);
+
+  if (row.kind === 'birthday') {
+    const upgraded = normalizeCalendarEntry(row);
+    if (!upgraded || upgraded.kind !== 'special') {
+      fail(`${label} is invalid.`);
+    }
+    return upgraded;
+  }
+
+  const id = asNonEmptyString(row.id, `${label} id`);
+  const createdAt = asDateString(row.createdAt, `${label} created date`);
+  const updatedAt = asDateString(row.updatedAt, `${label} updated date`);
+
+  if (row.kind === 'note') {
+    return {
+      id,
+      kind: 'note',
+      dateKey: asCalendarDateKey(row.dateKey, `${label} date`),
+      title: asString(row.title, `${label} title`),
+      content: asString(row.content, `${label} content`),
+      color: asOneOf(row.color, NOTE_COLORS, `${label} color`),
+      createdAt,
+      updatedAt,
+    };
+  }
+
+  if (row.kind === 'reminder') {
+    const time = asNonEmptyString(row.time, `${label} time`);
+    if (!isValidTime24(time)) fail(`${label} time is invalid.`);
+    const entry: CalendarEntry = {
+      id,
+      kind: 'reminder',
+      dateKey: asCalendarDateKey(row.dateKey, `${label} date`),
+      title: asNonEmptyString(row.title, `${label} title`),
+      notes: row.notes === undefined ? '' : asString(row.notes, `${label} notes`),
+      time,
+      repeat: asOneOf(row.repeat, CALENDAR_REPEATS, `${label} repeat`),
+      completed: asBoolean(row.completed, `${label} completed flag`),
+      createdAt,
+      updatedAt,
+    };
+    if (row.notifyBefore !== undefined) {
+      entry.notifyBefore = asOneOf(row.notifyBefore, CALENDAR_NOTIFY_BEFORE, `${label} alert timing`);
+    }
+    if (row.completedDates !== undefined) {
+      entry.completedDates = asArray(row.completedDates, `${label} completed dates`).map((item, i) =>
+        asCalendarDateKey(item, `${label} completed date ${i + 1}`),
+      );
+    }
+    return entry;
+  }
+
+  if (row.kind === 'special') {
+    const month = asNumber(row.month, `${label} month`);
+    const day = asNumber(row.day, `${label} day`);
+    if (!Number.isInteger(month) || month < 1 || month > 12) fail(`${label} month is invalid.`);
+    if (!Number.isInteger(day) || day < 1 || day > 31) fail(`${label} day is invalid.`);
+    const entry: CalendarEntry = {
+      id,
+      kind: 'special',
+      title: asNonEmptyString(row.title, `${label} title`),
+      occasion: asOneOf(row.occasion, CALENDAR_OCCASIONS, `${label} occasion`),
+      month,
+      day,
+      repeatYearly: asBoolean(row.repeatYearly, `${label} repeat flag`),
+      note: row.note === undefined ? '' : asString(row.note, `${label} note`),
+      createdAt,
+      updatedAt,
+    };
+    if (row.year !== undefined && row.year !== null) {
+      const year = asNumber(row.year, `${label} year`);
+      if (!Number.isInteger(year) || year < 1900 || year > 9999) fail(`${label} year is invalid.`);
+      entry.year = year;
+    } else if (row.year === null) {
+      entry.year = null;
+    }
+    if (row.startYear !== undefined && row.startYear !== null) {
+      const startYear = asNumber(row.startYear, `${label} start year`);
+      if (!Number.isInteger(startYear) || startYear < 1900 || startYear > 9999) fail(`${label} start year is invalid.`);
+      entry.startYear = startYear;
+    } else if (row.startYear === null) {
+      entry.startYear = null;
+    }
+    const notifyOnDay = optionalBoolean(row.notifyOnDay, `${label} day-of notification`);
+    if (notifyOnDay !== undefined) entry.notifyOnDay = notifyOnDay;
+    const notifyDayBefore = optionalBoolean(row.notifyDayBefore, `${label} day-before notification`);
+    if (notifyDayBefore !== undefined) entry.notifyDayBefore = notifyDayBefore;
+    return entry;
+  }
+
+  fail(`${label} has an unknown kind.`);
 }
 
 const TODO_PRIORITIES: readonly TodoPriority[] = ['low', 'medium', 'high'];
@@ -631,6 +746,9 @@ export function parseBackup(raw: string): BackupFile {
   const noteFolders = data.noteFolders === undefined
     ? []
     : asArray(data.noteFolders, 'Note folders').map(parseNoteFolder);
+  const calendarEntries = data.calendarEntries === undefined
+    ? []
+    : asArray(data.calendarEntries, 'Calendar entries').map(parseCalendarEntry);
   const todos = data.todos === undefined ? [] : asArray(data.todos, 'Todos').map(parseTodo);
   const savedQuotes = data.savedQuotes === undefined
     ? []
@@ -653,6 +771,7 @@ export function parseBackup(raw: string): BackupFile {
   assertUniqueIds(giftCategories, 'Gift categories');
   assertUniqueIds(notes, 'Notes');
   assertUniqueIds(noteFolders, 'Note folders');
+  assertUniqueIds(calendarEntries, 'Calendar entries');
   assertUniqueIds(debts, 'Debts');
   assertUniqueIds(income, 'Income');
   assertUniqueIds(goals, 'Goals');
@@ -674,6 +793,7 @@ export function parseBackup(raw: string): BackupFile {
       preferences: parsePreferences(data.preferences),
       notes,
       noteFolders,
+      calendarEntries,
       todos,
       savedQuotes,
       gifts,

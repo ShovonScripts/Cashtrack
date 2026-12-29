@@ -10,6 +10,7 @@ import { useIsDark, useTheme } from '@/hooks/use-theme';
 import type {
   CalendarDateKey,
   CalendarEntry,
+  CalendarNotifyBefore,
   CalendarRepeat,
   CalendarSpecialOccasion,
 } from '@/types/calendar';
@@ -46,6 +47,14 @@ const REPEAT_OPTIONS: readonly { key: CalendarRepeat; label: string }[] = [
   { key: 'weekly', label: 'Weekly' },
   { key: 'monthly', label: 'Monthly' },
   { key: 'yearly', label: 'Yearly' },
+];
+
+const ALERT_OPTIONS: readonly { key: CalendarNotifyBefore; label: string }[] = [
+  { key: 'at-time', label: 'At time' },
+  { key: '15m', label: '15m before' },
+  { key: '1h', label: '1h before' },
+  { key: '1d', label: '1 day before' },
+  { key: 'none', label: 'Off' },
 ];
 
 const OCCASION_OPTIONS: readonly { key: CalendarSpecialOccasion; label: string; placeholder: string }[] = [
@@ -103,6 +112,9 @@ export function CalendarEntrySheet({
   const [remTitle, setRemTitle] = useState(() => (editingEntry?.kind === 'reminder' ? editingEntry.title : ''));
   const [remTime, setRemTime] = useState(() => (editingEntry?.kind === 'reminder' ? editingEntry.time : '09:00'));
   const [remRepeat, setRemRepeat] = useState<CalendarRepeat>(() => (editingEntry?.kind === 'reminder' ? editingEntry.repeat : 'none'));
+  const [remNotifyBefore, setRemNotifyBefore] = useState<CalendarNotifyBefore>(() =>
+    editingEntry?.kind === 'reminder' ? (editingEntry.notifyBefore ?? 'at-time') : 'at-time',
+  );
   const [remNotes, setRemNotes] = useState(() => (editingEntry?.kind === 'reminder' ? editingEntry.notes : ''));
 
   // Special Day fields
@@ -112,6 +124,12 @@ export function CalendarEntrySheet({
   );
   const [repeatYearly, setRepeatYearly] = useState<boolean>(() =>
     editingEntry?.kind === 'special' ? editingEntry.repeatYearly : true,
+  );
+  const [notifyOnDay, setNotifyOnDay] = useState<boolean>(() =>
+    editingEntry?.kind === 'special' ? (editingEntry.notifyOnDay ?? true) : true,
+  );
+  const [notifyDayBefore, setNotifyDayBefore] = useState<boolean>(() =>
+    editingEntry?.kind === 'special' ? (editingEntry.notifyDayBefore ?? true) : true,
   );
   const [startYearText, setStartYearText] = useState(() =>
     editingEntry?.kind === 'special' && editingEntry.startYear ? String(editingEntry.startYear) : '',
@@ -212,6 +230,7 @@ export function CalendarEntrySheet({
           notes: remNotes.trim(),
           time: remTime.trim(),
           repeat: remRepeat,
+          notifyBefore: remNotifyBefore,
           completed: previous?.completed ?? false,
           ...(previous?.completedDates ? { completedDates: previous.completedDates } : {}),
           createdAt: previous?.createdAt ?? nowIso,
@@ -251,6 +270,8 @@ export function CalendarEntrySheet({
           year: repeatYearly ? null : (previous?.year ?? targetYear),
           startYear: repeatYearly ? parsedStartYear : null,
           repeatYearly,
+          notifyOnDay,
+          notifyDayBefore,
           note: specialNote.trim(),
           createdAt: previous?.createdAt ?? nowIso,
           updatedAt: nowIso,
@@ -439,6 +460,22 @@ export function CalendarEntrySheet({
               ))}
             </View>
           </View>
+          <View style={styles.field}>
+            <ThemedText type="smallBold">Alert</ThemedText>
+            <View style={styles.wrapRow}>
+              {ALERT_OPTIONS.map((option) => (
+                <Chip
+                  key={option.key}
+                  label={option.label}
+                  selected={remNotifyBefore === option.key}
+                  onPress={() => {
+                    triggerHaptic();
+                    setRemNotifyBefore(option.key);
+                  }}
+                />
+              ))}
+            </View>
+          </View>
           <FormField
             label="Details"
             value={remNotes}
@@ -485,6 +522,22 @@ export function CalendarEntrySheet({
               onValueChange={(value) => {
                 triggerHaptic();
                 setRepeatYearly(value);
+              }}
+            />
+            <SwitchRow
+              label="Notify on the day (9:00 AM)"
+              value={notifyOnDay}
+              onValueChange={(value) => {
+                triggerHaptic();
+                setNotifyOnDay(value);
+              }}
+            />
+            <SwitchRow
+              label="Heads-up day before (6:00 PM)"
+              value={notifyDayBefore}
+              onValueChange={(value) => {
+                triggerHaptic();
+                setNotifyDayBefore(value);
               }}
             />
           </Card>

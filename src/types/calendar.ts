@@ -5,6 +5,8 @@ export type CalendarDateKey = string;
 
 export type CalendarRepeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 
+export type CalendarNotifyBefore = 'none' | 'at-time' | '15m' | '1h' | '1d';
+
 export type CalendarEntryKind = 'note' | 'reminder' | 'special';
 
 export type CalendarSpecialOccasion = 'birthday' | 'anniversary' | 'milestone' | 'holiday' | 'other';
@@ -35,6 +37,8 @@ export type CalendarReminderEntry = {
   /** 24-hour local time formatted as `HH:MM`. */
   time: string;
   repeat: CalendarRepeat;
+  /** When to fire the local notification; absent defaults to `at-time`. */
+  notifyBefore?: CalendarNotifyBefore;
   completed: boolean;
   /** Date keys marked done for repeating reminders. */
   completedDates?: CalendarDateKey[];
@@ -60,6 +64,10 @@ export type CalendarSpecialDayEntry = {
   /** Optional origin or birth year for milestone/age labels. */
   startYear?: number | null;
   repeatYearly: boolean;
+  /** Notify at 9:00 AM on the special day; absent defaults to true. */
+  notifyOnDay?: boolean;
+  /** Notify at 6:00 PM the evening before; absent defaults to true. */
+  notifyDayBefore?: boolean;
   note: string;
   createdAt: string;
   updatedAt: string;

@@ -56,6 +56,10 @@ import {
   specialDayOccursOnDate,
   toDateKey,
 } from '@/utils/calendar';
+import {
+  requestCalendarEntryNotificationPermissionsAsync,
+  syncCalendarEntryNotificationsAsync,
+} from '@/utils/calendar-entry-notifications';
 import { triggerHaptic } from '@/utils/motion';
 import { getReminderRemainingAmount } from '@/utils/reminder-payment';
 
@@ -295,11 +299,27 @@ export default function CalendarScreen() {
   };
 
   const handleSaveEntry = async (entry: CalendarEntry) => {
-    setEntries(await saveCalendarEntry(entry));
+    const next = await saveCalendarEntry(entry);
+    setEntries(next);
+    const wantsAlert =
+      (entry.kind === 'reminder' && entry.notifyBefore !== 'none')
+      || (entry.kind === 'special' && (entry.notifyOnDay !== false || entry.notifyDayBefore !== false));
+    if (wantsAlert) {
+      void requestCalendarEntryNotificationPermissionsAsync()
+        .then((granted) => {
+          if (granted) return syncCalendarEntryNotificationsAsync(next);
+          return false;
+        })
+        .catch(() => {});
+    } else {
+      void syncCalendarEntryNotificationsAsync(next).catch(() => {});
+    }
   };
 
   const handleDeleteEntry = async (id: string) => {
-    setEntries(await deleteCalendarEntry(id));
+    const next = await deleteCalendarEntry(id);
+    setEntries(next);
+    void syncCalendarEntryNotificationsAsync(next).catch(() => {});
   };
 
   const handleSaveTodo = async (todo: TodoItem) => {
@@ -309,7 +329,9 @@ export default function CalendarScreen() {
 
   const handleToggleReminder = async (id: string) => {
     triggerHaptic();
-    setEntries(await toggleCalendarReminderOnDate(id, selectedDateKey));
+    const next = await toggleCalendarReminderOnDate(id, selectedDateKey);
+    setEntries(next);
+    void syncCalendarEntryNotificationsAsync(next).catch(() => {});
   };
 
   const handleToggleTodo = async (id: string) => {
@@ -651,6 +673,7 @@ export default function CalendarScreen() {
                   </View>
                   <ThemedText type="caption" themeColor="textSecondary">
                     Reminder · {formatTime12(reminder.time)}
+                    {reminder.notifyBefore === 'none' ? ' · No alert' : ''}
                   </ThemedText>
                   {reminder.notes ? (
                     <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>

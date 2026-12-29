@@ -24,6 +24,10 @@ import {
   toDateKey,
   toggleReminderCompletion,
 } from '../src/utils/calendar.ts';
+import {
+  CALENDAR_ENTRY_NOTIFICATION_PREFIX,
+  planCalendarEntryNotifications,
+} from '../src/utils/calendar-notifications-plan.ts';
 
 function makeSpecial(overrides: Partial<CalendarSpecialDayEntry> = {}): CalendarSpecialDayEntry {
   return {
@@ -255,5 +259,88 @@ describe('month grid & day markers', () => {
     const onlySpecials = getMonthDayMarkers({ year: 2026, month0: 0, entries, todos, bills, debts, filter: 'special' });
     assert.deepEqual(onlySpecials.get(15)?.categories, ['special']);
     assert.equal(onlySpecials.has(20), false);
+  });
+});
+
+describe('calendar entry notifications plan', () => {
+  it('plans reminder offsets, skips disabled/completed entries, and ignores past times', () => {
+    const now = new Date(2026, 11, 29, 8, 30, 0, 0);
+    const entries = [
+      makeReminder({ id: 'past', dateKey: '2026-12-29', time: '08:00', notifyBefore: 'at-time' }),
+      makeReminder({ id: 'at-time', dateKey: '2026-12-29', time: '10:00', title: 'Call bank', notifyBefore: 'at-time' }),
+      makeReminder({ id: '15m', dateKey: '2026-12-29', time: '09:00', title: 'Standup', notifyBefore: '15m' }),
+      makeReminder({ id: '1h', dateKey: '2026-12-29', time: '11:00', title: 'Doctor', notifyBefore: '1h' }),
+      makeReminder({ id: '1d', dateKey: '2026-12-30', time: '09:30', title: 'Trip', notifyBefore: '1d' }),
+      makeReminder({ id: 'off', dateKey: '2026-12-29', time: '15:00', notifyBefore: 'none' }),
+      makeReminder({ id: 'done', dateKey: '2026-12-29', time: '16:00', completed: true, notifyBefore: 'at-time' }),
+    ];
+
+    const planned = planCalendarEntryNotifications(entries, now, { horizonDays: 7, limit: 10 });
+    assert.deepEqual(
+      planned.map((item) => item.entryId),
+      ['15m', '1d', '1h', 'at-time'],
+    );
+    assert.equal(planned[0].date.getHours(), 8);
+    assert.equal(planned[0].date.getMinutes(), 45);
+    assert.equal(planned[1].date.getDate(), 29);
+    assert.equal(planned[1].date.getHours(), 9);
+    assert.equal(planned[1].date.getMinutes(), 30);
+    assert.ok(planned[0].id.startsWith(CALENDAR_ENTRY_NOTIFICATION_PREFIX));
+  });
+
+  it('plans repeating reminders across multiple dates and respects limit', () => {
+    const now = new Date(2026, 11, 29, 7, 0, 0, 0);
+    const daily = makeReminder({
+      id: 'daily-water',
+      dateKey: '2026-12-29',
+      time: '09:00',
+      repeat: 'daily',
+      completedDates: ['2026-12-30'],
+    });
+    const planned = planCalendarEntryNotifications([daily], now, { horizonDays: 10, limit: 3 });
+    assert.equal(planned.length, 3);
+    assert.deepEqual(
+      planned.map((item) => toDateKey(item.date)),
+      ['2026-12-29', '2026-12-31', '2027-01-01'],
+    );
+  });
+
+  it('plans special day day-of (9 AM) and day-before (6 PM) alerts with milestone titles', () => {
+    const now = new Date(2026, 11, 28, 12, 0, 0, 0);
+    const entries = [
+      makeSpecial({
+        id: 'anniv',
+        title: 'Wedding Anniversary',
+        occasion: 'anniversary',
+        month: 12,
+        day: 31,
+        startYear: 2021,
+        notifyOnDay: true,
+        notifyDayBefore: true,
+        note: 'Book dinner',
+      }),
+      makeSpecial({
+        id: 'day-only',
+        title: 'New Year',
+        occasion: 'holiday',
+        month: 1,
+        day: 1,
+        startYear: null,
+        notifyOnDay: true,
+        notifyDayBefore: false,
+      }),
+    ];
+
+    const planned = planCalendarEntryNotifications(entries, now, { horizonDays: 10, limit: 10 });
+    assert.equal(planned.length, 3);
+    assert.equal(planned[0].title, 'Tomorrow: Wedding Anniversary');
+    assert.equal(planned[0].date.getDate(), 30);
+    assert.equal(planned[0].date.getHours(), 18);
+    assert.equal(planned[1].title, 'Wedding Anniversary (5th anniversary)');
+    assert.equal(planned[1].date.getDate(), 31);
+    assert.equal(planned[1].date.getHours(), 9);
+    assert.equal(planned[2].title, 'New Year');
+    assert.equal(planned[2].date.getMonth(), 0);
+    assert.equal(planned[2].date.getDate(), 1);
   });
 });

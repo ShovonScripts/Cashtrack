@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ActionTile, Icon, Sheet } from '@/components/ui';
+import { ActionTile, Chip, Icon, Sheet } from '@/components/ui';
 import type { GlyphName } from '@/constants/icons';
 import {
   DEFAULT_QUICK_ACTION_IDS,
@@ -137,6 +137,10 @@ export function QuickActions() {
 
   const activeSet = new Set(quickActionIds);
   const replacingId = pickerMode?.type === 'replace' ? quickActionIds[pickerMode.index] : undefined;
+  const isDefaultLayout =
+    quickActionIds.length === DEFAULT_QUICK_ACTION_IDS.length
+    && quickActionIds.every((id, idx) => id === DEFAULT_QUICK_ACTION_IDS[idx]);
+  const isFull = quickActionIds.length >= MAX_QUICK_ACTIONS;
 
   return (
     <View style={styles.wrapper}>
@@ -188,16 +192,23 @@ export function QuickActions() {
                     }}
                     onLongPress={() => enterEditMode()}
                     accessibilityRole="button"
-                    accessibilityLabel="Add a quick action shortcut"
+                    accessibilityLabel="Add or manage quick action shortcuts"
+                    accessibilityHint="Opens shortcut manager to add, remove, or reorder tools"
                     style={({ pressed }) => [
                       styles.addTile,
                       {
-                        backgroundColor: theme.cardMuted,
-                        borderColor: theme.border,
+                        backgroundColor: withAlpha(theme.accent, isDark ? 0.08 : 0.04),
+                        borderColor: withAlpha(theme.accent, isDark ? 0.5 : 0.36),
                       },
                       pressed && PressFeedback,
                     ]}>
-                    <MaterialCommunityIcons name="plus" size={24} color={theme.accent} />
+                    <View
+                      style={[
+                        styles.addBadge,
+                        { backgroundColor: withAlpha(theme.accent, isDark ? 0.18 : 0.12) },
+                      ]}>
+                      <MaterialCommunityIcons name="plus" size={22} color={theme.accent} />
+                    </View>
                     <ThemedText type="caption" style={{ color: theme.accent, fontWeight: '700' }}>
                       Add
                     </ThemedText>
@@ -263,9 +274,55 @@ export function QuickActions() {
       <Sheet
         visible={pickerMode !== null}
         onClose={() => setPickerMode(null)}
-        title={pickerMode?.type === 'replace' ? 'Switch shortcut' : 'Add shortcut'}>
+        title={pickerMode?.type === 'replace' ? 'Switch shortcut' : 'Manage shortcuts'}>
         <ScrollView style={styles.pickerScroll} showsVerticalScrollIndicator={false}>
-          {GROUPS.map((group) => {
+          {pickerMode?.type === 'add' ? (
+            <View style={styles.pickerGroup}>
+              <View style={styles.manageHeader}>
+                <ThemedText type="caption" themeColor="textSecondary" style={styles.groupTitle}>
+                  {`ON YOUR HOME (${actions.length}/${MAX_QUICK_ACTIONS})`}
+                </ThemedText>
+              </View>
+              <View style={styles.chipWrap}>
+                {actions.map((action, index) => (
+                  <Chip
+                    key={action.id}
+                    label={`${action.label} ×`}
+                    accessibilityLabel={`Remove ${action.label} from Home`}
+                    onPress={() => handleDelete(index)}
+                  />
+                ))}
+                <Chip
+                  label="Reorder"
+                  accessibilityLabel="Reorder shortcuts on Home"
+                  onPress={() => {
+                    setPickerMode(null);
+                    enterEditMode();
+                  }}
+                />
+                {!isDefaultLayout ? (
+                  <Chip
+                    label="Reset"
+                    accessibilityLabel="Reset shortcuts to default"
+                    onPress={handleReset}
+                  />
+                ) : null}
+              </View>
+              {isFull ? (
+                <ThemedText type="caption" themeColor="textSecondary">
+                  All 8 slots are full — tap any shortcut above to remove one first.
+                </ThemedText>
+              ) : (
+                <ThemedText type="caption" themeColor="textSecondary" style={styles.sectionDividerTitle}>
+                  ADD MORE
+                </ThemedText>
+              )}
+            </View>
+          ) : null}
+
+          {pickerMode?.type === 'add' && isFull
+            ? null
+            : GROUPS.map((group) => {
             const groupItems = QUICK_ACTION_CATALOG.filter(
               (item) => item.group === group && (!activeSet.has(item.id) || item.id === replacingId),
             );
@@ -351,10 +408,33 @@ const styles = StyleSheet.create({
     minHeight: 92,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.one,
+    gap: Spacing.two,
     borderRadius: Radius.large,
     borderWidth: 1,
     borderStyle: 'dashed',
+  },
+  addBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.medium,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  manageHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  chipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  sectionDividerTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    marginTop: Spacing.two,
   },
   cornerBtn: {
     position: 'absolute',

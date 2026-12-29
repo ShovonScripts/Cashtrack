@@ -37,6 +37,16 @@ export type QuickActionDefinition = {
 export const MAX_QUICK_ACTIONS = 8;
 
 export const DEFAULT_QUICK_ACTION_IDS: readonly string[] = [
+  'notes',
+  'todo',
+  'calculator',
+  'calendar',
+  'income',
+  'bill',
+  'debt',
+];
+
+export const LEGACY_DEFAULT_QUICK_ACTION_IDS: readonly string[] = [
   'stopwatch',
   'todo',
   'calculator',
@@ -95,5 +105,8 @@ export function sanitizeQuickActionIds(ids?: readonly unknown[] | null): string[
       if (unique.length >= MAX_QUICK_ACTIONS) break;
     }
   }
-  return unique;
+  const isLegacyDefault =
+    unique.length === LEGACY_DEFAULT_QUICK_ACTION_IDS.length
+    && unique.every((id, index) => id === LEGACY_DEFAULT_QUICK_ACTION_IDS[index]);
+  return isLegacyDefault ? [...DEFAULT_QUICK_ACTION_IDS] : unique;
 }

@@ -1,15 +1,16 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ImpactFeedbackStyle } from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { ThemedText } from '@/components/themed-text';
-import { Elevation, FeatureColors, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { Elevation, FeatureColors, Radius, Spacing } from '@/constants/theme';
 import { useDebts } from '@/context/debt-context';
 import { useFinancialReminders } from '@/context/financial-reminders-context';
 import { useNow } from '@/hooks/use-now';
@@ -17,28 +18,75 @@ import { useTheme } from '@/hooks/use-theme';
 import { getCalendarEntries } from '@/storage/calendar-storage';
 import { getTodos } from '@/storage/todo-storage';
 import { getMonthDayMarkers } from '@/utils/calendar';
-import { triggerHaptic } from '@/utils/motion';
+import { triggerHaptic, triggerSelectionHaptic } from '@/utils/motion';
 
-const MAX_DRAG = 64;
-const OPEN_DISTANCE = 32;
-const OPEN_VELOCITY = 450;
+const TAB_WIDTH = 48;
+const TAB_HEIGHT = 58;
+/** Matches the tab bar in (tabs)/_layout.tsx: 62 plus bottom inset (at least 10). */
+const TAB_BAR_BASE = 62;
+const EDGE_GAP = 16;
+const POSITION_KEY = '@cashtrack/calendar-handle-position';
+
+type Side = 'left' | 'right';
+type SavedPosition = { side: Side; y: number };
 
 /**
- * Right-edge pull-tab docked on Home. Swipe left from this tab (or tap it)
- * to open the Master Calendar without interfering with Android's system back
- * gesture or Home's horizontal carousels.
+ * Draggable Calendar handle docked on the left or right edge of Home. Users
+ * can drag it vertically and to either side of the screen; it snaps smoothly
+ * to the nearest edge and remembers where it was left.
  */
 export function CalendarEdgeHandle() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const now = useNow(60_000);
   const { reminders } = useFinancialReminders();
   const { debts } = useDebts();
+
   const [hasActivityToday, setHasActivityToday] = useState(false);
   const [hasSpecialToday, setHasSpecialToday] = useState(false);
+  const [side, setSide] = useState<Side>('right');
+  const [savedY, setSavedY] = useState<number | null>(null);
 
-  const dragX = useSharedValue(0);
+  const minY = insets.top + 60;
+  const maxY = Math.max(minY, height - Math.max(insets.bottom, 10) - TAB_BAR_BASE - TAB_HEIGHT - EDGE_GAP);
+  const defaultY = Math.min(Math.max(insets.top + 178, minY), maxY);
+  const targetY = Math.min(Math.max(savedY ?? defaultY, minY), maxY);
+  const targetX = side === 'left' ? 0 : Math.max(0, width - TAB_WIDTH);
+
+  const translateX = useSharedValue(targetX);
+  const translateY = useSharedValue(targetY);
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
+  const isDragging = useSharedValue(false);
+
+  // Restore saved edge & height across app restarts.
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(POSITION_KEY)
+      .then((raw) => {
+        if (!active || !raw) return;
+        const parsed = JSON.parse(raw) as Partial<SavedPosition>;
+        if (parsed.side === 'left' || parsed.side === 'right') setSide(parsed.side);
+        if (typeof parsed.y === 'number' && Number.isFinite(parsed.y)) setSavedY(parsed.y);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Keep docked cleanly on its edge when restored or when screen dimensions change.
+  useEffect(() => {
+    if (reduceMotion) {
+      translateX.set(targetX);
+      translateY.set(targetY);
+    } else {
+      translateX.set(withSpring(targetX, { duration: 320, dampingRatio: 0.82 }));
+      translateY.set(withSpring(targetY, { duration: 320, dampingRatio: 0.82 }));
+    }
+  }, [targetX, targetY, reduceMotion, translateX, translateY]);
 
   useFocusEffect(
     useCallback(() => {
@@ -70,91 +118,133 @@ export function CalendarEdgeHandle() {
     }, [now, reminders, debts]),
   );
 
+  const persistPosition = useCallback((nextSide: Side, nextY: number) => {
+    setSide(nextSide);
+    setSavedY(nextY);
+    triggerSelectionHaptic();
+    AsyncStorage.setItem(POSITION_KEY, JSON.stringify({ side: nextSide, y: nextY })).catch(() => {});
+  }, []);
+
   const openCalendar = useCallback(() => {
     triggerHaptic(ImpactFeedbackStyle.Medium);
     router.push('/calendar');
   }, []);
 
   const pan = Gesture.Pan()
-    .activeOffsetX([-8, 8])
-    .failOffsetY([-16, 16])
-    .onUpdate((event) => {
-      const clamped = Math.max(-MAX_DRAG, Math.min(0, event.translationX));
-      dragX.set(reduceMotion ? 0 : clamped);
+    .minDistance(6)
+    .onStart(() => {
+      startX.set(translateX.get());
+      startY.set(translateY.get());
+      isDragging.set(true);
     })
-    .onEnd((event, success) => {
-      const shouldOpen =
-        success && (event.translationX < -OPEN_DISTANCE || (event.velocityX < -OPEN_VELOCITY && event.translationX < -10));
-      dragX.set(withSpring(0, { duration: 300, dampingRatio: 0.82, velocity: event.velocityX }));
-      if (shouldOpen) {
-        scheduleOnRN(openCalendar);
+    .onUpdate((event) => {
+      const maxX = Math.max(0, width - TAB_WIDTH);
+      translateX.set(Math.min(Math.max(startX.get() + event.translationX, 0), maxX));
+      translateY.set(Math.min(Math.max(startY.get() + event.translationY, minY), maxY));
+    })
+    .onEnd((event) => {
+      const nextSide: Side = translateX.get() + TAB_WIDTH / 2 < width / 2 ? 'left' : 'right';
+      const snapX = nextSide === 'left' ? 0 : Math.max(0, width - TAB_WIDTH);
+      const snapY = Math.min(Math.max(translateY.get(), minY), maxY);
+      isDragging.set(false);
+      if (reduceMotion) {
+        translateX.set(snapX);
+        translateY.set(snapY);
+      } else {
+        translateX.set(withSpring(snapX, { duration: 320, dampingRatio: 0.82, velocity: event.velocityX }));
+        translateY.set(withSpring(snapY, { duration: 320, dampingRatio: 0.82, velocity: event.velocityY }));
       }
+      scheduleOnRN(persistPosition, nextSide, snapY);
+    })
+    .onFinalize(() => {
+      isDragging.set(false);
     });
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: dragX.get() }],
+    transform: [
+      { translateX: translateX.get() },
+      { translateY: translateY.get() },
+      { scale: withSpring(isDragging.get() && !reduceMotion ? 1.05 : 1, { duration: 200, dampingRatio: 0.85 }) },
+    ],
   }));
 
-  return (
-    <View style={[styles.anchor, { top: insets.top + 178 }]} pointerEvents="box-none">
-      <GestureDetector gesture={pan}>
-        <Animated.View style={animatedStyle}>
-          <Pressable
-            onPress={openCalendar}
-            accessibilityRole="button"
-            accessibilityLabel={`Open calendar, day ${now.getDate()}${hasSpecialToday ? ', special day today' : hasActivityToday ? ', items scheduled today' : ''}`}
-            accessibilityHint="Tap or swipe left from this tab to open the calendar"
-            style={({ pressed }) => [
-              styles.tab,
-              Elevation.medium,
-              {
-                backgroundColor: theme.card,
-                borderColor: theme.border,
-              },
-              pressed && styles.pressed,
-            ]}>
-            <View style={[styles.grip, { backgroundColor: theme.border }]} />
-            <View style={styles.content}>
-              <MaterialCommunityIcons name="calendar-month" size={16} color={theme.accent} />
-              <ThemedText type="smallBold" style={styles.dayText} maxFontSizeMultiplier={1.2}>
-                {now.getDate()}
-              </ThemedText>
-            </View>
-            {hasActivityToday ? (
-              <View
-                style={[
-                  styles.dot,
-                  { backgroundColor: hasSpecialToday ? FeatureColors.rose : theme.accent },
-                ]}
-              />
-            ) : null}
-          </Pressable>
-        </Animated.View>
-      </GestureDetector>
+  const isLeft = side === 'left';
+  const gripBar = <View style={[styles.grip, { backgroundColor: theme.border }]} />;
+  const dateContent = (
+    <View style={styles.content}>
+      <MaterialCommunityIcons name="calendar-month" size={16} color={theme.accent} />
+      <ThemedText type="smallBold" style={styles.dayText} maxFontSizeMultiplier={1.2}>
+        {now.getDate()}
+      </ThemedText>
     </View>
+  );
+
+  return (
+    <GestureDetector gesture={pan}>
+      <Animated.View style={[styles.anchor, animatedStyle]}>
+        <Pressable
+          onPress={openCalendar}
+          accessibilityRole="button"
+          accessibilityLabel={`Open calendar, day ${now.getDate()}${hasSpecialToday ? ', special day today' : hasActivityToday ? ', items scheduled today' : ''}`}
+          accessibilityHint="Tap to open calendar. Drag to move to either side of the screen."
+          style={({ pressed }) => [
+            styles.tab,
+            Elevation.medium,
+            isLeft ? styles.tabLeft : styles.tabRight,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.border,
+            },
+            pressed && styles.pressed,
+          ]}>
+          {isLeft ? dateContent : gripBar}
+          {isLeft ? gripBar : dateContent}
+          {hasActivityToday ? (
+            <View
+              style={[
+                styles.dot,
+                isLeft ? styles.dotLeft : styles.dotRight,
+                { backgroundColor: hasSpecialToday ? FeatureColors.rose : theme.accent },
+              ]}
+            />
+          ) : null}
+        </Pressable>
+      </Animated.View>
+    </GestureDetector>
   );
 }
 
 const styles = StyleSheet.create({
   anchor: {
     position: 'absolute',
-    right: 0,
+    top: 0,
+    left: 0,
     zIndex: 20,
   },
   tab: {
-    minWidth: MinTouchTarget,
-    minHeight: 58,
+    width: TAB_WIDTH,
+    height: TAB_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.one,
-    paddingStart: Spacing.two,
-    paddingEnd: Spacing.two + 2,
+    paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.two,
-    borderTopStartRadius: Radius.large,
-    borderBottomStartRadius: Radius.large,
     borderWidth: StyleSheet.hairlineWidth,
-    borderEndWidth: 0,
+  },
+  tabRight: {
+    borderTopLeftRadius: Radius.large,
+    borderBottomLeftRadius: Radius.large,
+    borderTopRightRadius: 0,
+    borderBottomRightRadius: 0,
+    borderRightWidth: 0,
+  },
+  tabLeft: {
+    borderTopRightRadius: Radius.large,
+    borderBottomRightRadius: Radius.large,
+    borderTopLeftRadius: 0,
+    borderBottomLeftRadius: 0,
+    borderLeftWidth: 0,
   },
   grip: {
     width: 3,
@@ -172,13 +262,17 @@ const styles = StyleSheet.create({
   dot: {
     position: 'absolute',
     top: Spacing.two,
-    end: Spacing.two,
     width: 6,
     height: 6,
     borderRadius: Radius.pill,
   },
+  dotRight: {
+    right: Spacing.two,
+  },
+  dotLeft: {
+    left: Spacing.two,
+  },
   pressed: {
     opacity: 0.85,
-    transform: [{ scale: 0.97 }],
   },
 });

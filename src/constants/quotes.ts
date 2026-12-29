@@ -998,15 +998,46 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-/** Shuffled order of `count` slots for one round, the same on every call. */
-function roundOrder(count: number, round: number): number[] {
-  const order = Array.from({ length: count }, (_, i) => i);
-  const random = seededRandom(Math.imul(round + 1, 2_654_435_761) ^ count);
-  for (let i = count - 1; i > 0; i -= 1) {
+/** Fisher–Yates shuffle using `seededRandom`, returning a new array. */
+function shuffleWithSeed(items: readonly number[], seed: number): number[] {
+  const out = [...items];
+  const random = seededRandom(seed);
+  for (let i = out.length - 1; i > 0; i -= 1) {
     const j = Math.floor(random() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
+    [out[i], out[j]] = [out[j], out[i]];
   }
-  return order;
+  return out;
+}
+
+/**
+ * Shuffled order of `count` slots for one round, the same on every call.
+ *
+ * When `count >= 2 * taken`, the topic-mixed base order is partitioned into
+ * balanced slices of size at most `min(ceil(count / 3), count - 2 * taken + 1)`
+ * and each slice is shuffled independently per round. That guarantees every
+ * quote stays at least `2 * taken` slots apart across round boundaries, so
+ * consecutive days never share a single card.
+ */
+function roundDeck(count: number, taken: number, round: number): number[] {
+  const base = shuffleWithSeed(
+    Array.from({ length: count }, (_, i) => i),
+    Math.imul(count, 2_654_435_761) ^ 0x9e3779b9,
+  );
+  const maxGroup = Math.min(Math.ceil(count / 3), count - 2 * taken + 1);
+  const groups = Math.ceil(count / Math.max(1, maxGroup));
+  const result: number[] = [];
+  for (let g = 0; g < groups; g += 1) {
+    const start = Math.floor((g * count) / groups);
+    const end = Math.floor(((g + 1) * count) / groups);
+    const slice = base.slice(start, end);
+    result.push(
+      ...shuffleWithSeed(
+        slice,
+        Math.imul(round + 1, 2_654_435_761) ^ Math.imul(g + 1, 2_246_822_519) ^ count,
+      ),
+    );
+  }
+  return result;
 }
 
 /** The quotes in the chosen topics. No topics (or none valid) means every quote. */
@@ -1021,29 +1052,26 @@ export function getQuotePool(
 }
 
 /**
- * The quote for a given day. The opening screen, the Home cover and the
- * morning notification all call this, so they always show the same quote.
- *
- * The pool is shuffled once per "round" (one round = one day per quote), so
- * no quote repeats until every quote in the chosen topics has been shown, and
- * each round has a new order. A round never starts with the quote that ended
- * the previous one.
+ * The lead quote for a given day. Always matches card #1 of `getDailyQuotes`,
+ * so the opening screen, Home cover, morning notification and Quotes carousel
+ * all agree on the day's quote.
  */
 export function getDailyQuote(
   date: Date = new Date(),
   topics?: readonly QuoteTopic[] | null,
   quotes: readonly FinancialQuote[] = FINANCIAL_QUOTES,
 ): FinancialQuote {
-  return getDailyQuotes(date, topics, 1, quotes)[0];
+  return getDailyQuotes(date, topics, DAILY_QUOTE_COUNT, quotes)[0];
 }
 
 /** How many quotes the Quotes page offers each day. */
 export const DAILY_QUOTE_COUNT = 5;
 
 /**
- * The day's set for the Quotes page. The first is always `getDailyQuote`. The
- * rest are spread evenly through the same shuffled round, so within a round a
- * quote does not come back until about `pool / size` days have passed.
+ * The day's set for the Quotes page. Consecutive disjoint packs of `size`
+ * quotes are dealt from a block-shuffled stream so every day brings a fresh
+ * set, no card repeats on consecutive days (whenever `pool.length >= 2 * size`),
+ * and the whole library is cycled through before quotes come back around.
  */
 export function getDailyQuotes(
   date: Date = new Date(),
@@ -1053,22 +1081,40 @@ export function getDailyQuotes(
 ): FinancialQuote[] {
   const pool = getQuotePool(topics, quotes);
   const count = pool.length;
+  const taken = Math.max(0, Math.min(Math.floor(size), count));
+  if (taken === 0) return [];
   if (count === 1) return [pool[0]];
 
   const day = dayIndex(date);
-  const round = Math.floor(day / count);
-  const position = day % count;
-
-  const order = roundOrder(count, round);
-  if (round > 0) {
-    const previous = roundOrder(count, round - 1);
-    if (order[0] === previous[count - 1]) {
-      [order[0], order[1]] = [order[1], order[0]];
-    }
+  if (taken === count) {
+    return shuffleWithSeed(
+      Array.from({ length: count }, (_, i) => i),
+      Math.imul(day + 1, 2_654_435_761) ^ count,
+    ).map((i) => pool[i]);
   }
-  const taken = Math.min(size, count);
-  const step = Math.floor(count / taken);
-  return Array.from({ length: taken }, (_, i) => pool[order[(position + i * step) % count]]);
+
+  if (count < 2 * taken) {
+    const base = shuffleWithSeed(
+      Array.from({ length: count }, (_, i) => i),
+      Math.imul(count, 2_654_435_761) ^ 0x9e3779b9,
+    );
+    return Array.from({ length: taken }, (_, i) => pool[base[(day * taken + i) % count]]);
+  }
+
+  const startSlot = day * taken;
+  const result: FinancialQuote[] = [];
+  let cachedRound = -1;
+  let deck: number[] = [];
+  for (let i = 0; i < taken; i += 1) {
+    const slot = startSlot + i;
+    const round = Math.floor(slot / count);
+    if (round !== cachedRound) {
+      deck = roundDeck(count, taken, round);
+      cachedRound = round;
+    }
+    result.push(pool[deck[slot % count]]);
+  }
+  return result;
 }
 
 /** Looks a quote up by its stable id. */

@@ -72,7 +72,14 @@ export default function QuotesScreen() {
   const dayKey = now.toDateString();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const deck = useMemo(() => getDailyQuotes(now, quoteTopics), [dayKey, quoteTopics]);
-  const [cardIndex, setCardIndex] = useState(0);
+  const [selection, setSelection] = useState({ dayKey, index: 0 });
+  const cardIndex = selection.dayKey === dayKey ? selection.index : 0;
+  const setCardIndex = useCallback(
+    (nextIndex: number) => {
+      setSelection({ dayKey, index: nextIndex });
+    },
+    [dayKey],
+  );
   // A new day or fewer topics can leave a shorter deck than the card last shown.
   const current: FinancialQuote = deck[cardIndex] ?? deck[0];
 
@@ -218,35 +225,37 @@ export default function QuotesScreen() {
         onCopy={(quote) => void copy(quote)}
       />
 
-      <QuoteNoteBox
-        key={current.id}
-        quote={current}
-        note={note}
-        draft={drafts[current.id]}
-        loadError={notesLoadError}
-        onChangeDraft={(text) => setDrafts((all) => ({ ...all, [current.id]: text }))}
-        onSave={saveNoteText}
-        onOpenNote={openNoteInEditor}
-      />
-
-      <ThemedText type="defaultBold" accessibilityRole="header">
-        Saved quotes
-      </ThemedText>
-
-      {showSearch ? (
-        <SearchField
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search saved quotes"
-          label="Search saved quotes"
+      <View style={styles.paddedHeader}>
+        <QuoteNoteBox
+          key={current.id}
+          quote={current}
+          note={note}
+          draft={drafts[current.id]}
+          loadError={notesLoadError}
+          onChangeDraft={(text) => setDrafts((all) => ({ ...all, [current.id]: text }))}
+          onSave={saveNoteText}
+          onOpenNote={openNoteInEditor}
         />
-      ) : null}
 
-      {status === 'ready' && saved.length > 0 ? (
-        <ThemedText type="caption" themeColor="textSecondary" accessibilityLiveRegion="polite">
-          {countLabel}
+        <ThemedText type="defaultBold" accessibilityRole="header">
+          Saved quotes
         </ThemedText>
-      ) : null}
+
+        {showSearch ? (
+          <SearchField
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search saved quotes"
+            label="Search saved quotes"
+          />
+        ) : null}
+
+        {status === 'ready' && saved.length > 0 ? (
+          <ThemedText type="caption" themeColor="textSecondary" accessibilityLiveRegion="polite">
+            {countLabel}
+          </ThemedText>
+        ) : null}
+      </View>
     </View>
   );
 
@@ -286,7 +295,7 @@ export default function QuotesScreen() {
 
   return (
     <KeyboardAvoider>
-      <Screen scroll={false} topInset={false} contentStyle={styles.fill}>
+      <Screen scroll={false} topInset={false} contentStyle={styles.screen}>
         <Stack.Screen
           options={{
             headerRight: () => (
@@ -308,21 +317,23 @@ export default function QuotesScreen() {
           style={styles.fill}
           contentContainerStyle={[styles.list, { paddingBottom: Spacing.four + insets.bottom }]}
           ListHeaderComponent={header}
-          ListEmptyComponent={empty}
+          ListEmptyComponent={<View style={styles.padded}>{empty}</View>}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => (
-            <QuoteCard
-              quote={item.quote}
-              author={item.author}
-              topic={item.topic}
-              meta={item.meta}
-              saved={isSaved(item.id)}
-              onToggleSave={() => void toggleSave(item)}
-              onShare={() => void shareQuote(item)}
-              onCopy={() => void copy(item)}
-            />
+            <View style={styles.padded}>
+              <QuoteCard
+                quote={item.quote}
+                author={item.author}
+                topic={item.topic}
+                meta={item.meta}
+                saved={isSaved(item.id)}
+                onToggleSave={() => void toggleSave(item)}
+                onShare={() => void shareQuote(item)}
+                onCopy={() => void copy(item)}
+              />
+            </View>
           )}
         />
 
@@ -334,6 +345,9 @@ export default function QuotesScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  screen: { flex: 1, paddingHorizontal: 0 },
   header: { gap: Spacing.three, paddingBottom: Spacing.one },
+  paddedHeader: { paddingHorizontal: Spacing.three, gap: Spacing.three },
+  padded: { paddingHorizontal: Spacing.three },
   list: { gap: Spacing.two },
 });

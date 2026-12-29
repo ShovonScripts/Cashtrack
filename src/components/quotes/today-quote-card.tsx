@@ -19,7 +19,7 @@ type TodayQuoteCardProps = {
   onToggleSave: () => void;
   onShare: () => void;
   onCopy: () => void;
-  /** True for peeking cards behind the active card: no shadow, handlers or entrance animation. */
+  /** True for peeking cards beside the active card: tap glides it into view, actions stay disabled. */
   decorative?: boolean;
 };
 
@@ -44,7 +44,7 @@ export function TodayQuoteCard({
   const topic = quote.topics[0];
 
   return (
-    <View style={[styles.shell, !decorative && styles.shellElevated]}>
+    <View style={styles.shell}>
       <LinearGradient
         colors={[LaunchQuoteColors.base, LaunchQuoteColors.mid, LaunchQuoteColors.edge]}
         locations={[0, 0.62, 1]}
@@ -75,13 +75,12 @@ export function TodayQuoteCard({
       </View>
 
       <Pressable
-        disabled={decorative}
-        onPress={decorative ? undefined : onNext}
+        onPress={onNext}
         onLongPress={decorative ? undefined : onCopy}
         delayLongPress={350}
         accessibilityRole="button"
         accessibilityLabel={`Quote ${position}: ${quote.quote} By ${quote.author}.`}
-        accessibilityHint="Shows the next quote. Long press to copy"
+        accessibilityHint={decorative ? 'Brings this quote into view' : 'Shows the next quote. Long press to copy'}
         accessibilityActions={decorative ? undefined : [{ name: 'longpress', label: 'Copy quote' }]}
         onAccessibilityAction={
           decorative
@@ -90,7 +89,7 @@ export function TodayQuoteCard({
                 if (event.nativeEvent.actionName === 'longpress') onCopy();
               }
         }
-        style={({ pressed }) => [styles.quoteBody, !decorative && pressed && styles.quotePressed]}>
+        style={({ pressed }) => [styles.quoteBody, pressed && styles.quotePressed]}>
         <View style={styles.quoteAccent} />
         <View style={styles.quoteColumn}>
           <Text style={styles.quote} maxFontSizeMultiplier={1.3}>
@@ -162,8 +161,6 @@ const styles = StyleSheet.create({
     padding: Spacing.three + 4,
     gap: Spacing.three,
     backgroundColor: LaunchQuoteColors.base,
-  },
-  shellElevated: {
     ...Elevation.medium,
   },
   glow: {

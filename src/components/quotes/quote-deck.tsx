@@ -1,17 +1,21 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { useLayoutEffect } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { useEffect, useRef, useState } from 'react';
+import {
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import Animated, {
-  Easing,
   Extrapolation,
   interpolate,
-  ReduceMotion,
+  interpolateColor,
+  useAnimatedReaction,
+  useAnimatedScrollHandler,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withSpring,
-  withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -19,9 +23,9 @@ import { TodayQuoteCard } from '@/components/quotes/today-quote-card';
 import { ThemedText } from '@/components/themed-text';
 import { IconButton } from '@/components/ui';
 import type { FinancialQuote } from '@/constants/quotes';
-import { LaunchQuoteColors, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { triggerHaptic } from '@/utils/motion';
+import { triggerHaptic, triggerSelectionHaptic } from '@/utils/motion';
 
 type QuoteDeckProps = {
   /** The day's quotes. The first is the one shown everywhere else today. */
@@ -35,32 +39,102 @@ type QuoteDeckProps = {
   onCopy: (quote: FinancialQuote) => void;
 };
 
-const SWIPE_DISTANCE = 70;
-const SWIPE_VELOCITY = 600;
-const EXIT_MS = 210;
-const EXIT_OVERSHOOT = 56;
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+const CARD_GAP = 10;
+const PEEK_INSET = 26;
 
-function DeckDot({ active, accentColor, borderColor }: { active: boolean; accentColor: string; borderColor: string }) {
-  const dotStyle = useAnimatedStyle(
-    () => ({
-      width: withTiming(active ? 22 : 6, {
-        duration: 180,
-        easing: EASE_OUT,
-        reduceMotion: ReduceMotion.System,
-      }),
-      backgroundColor: active ? accentColor : borderColor,
-    }),
-    [active, accentColor, borderColor],
+type CarouselSlideProps = {
+  quote: FinancialQuote;
+  itemIndex: number;
+  total: number;
+  active: boolean;
+  cardWidth: number;
+  snapInterval: number;
+  scrollX: SharedValue<number>;
+  reduceMotion: boolean;
+  dateLabel: string;
+  saved: boolean;
+  onPress: () => void;
+  onToggleSave: () => void;
+  onShare: () => void;
+  onCopy: () => void;
+};
+
+function CarouselSlide({
+  quote,
+  itemIndex,
+  total,
+  active,
+  cardWidth,
+  snapInterval,
+  scrollX,
+  reduceMotion,
+  dateLabel,
+  saved,
+  onPress,
+  onToggleSave,
+  onShare,
+  onCopy,
+}: CarouselSlideProps) {
+  const slideStyle = useAnimatedStyle(() => {
+    if (reduceMotion) {
+      return { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] };
+    }
+    const distance = (scrollX.get() - itemIndex * snapInterval) / snapInterval;
+    const absDist = Math.min(1, Math.abs(distance));
+    return {
+      opacity: interpolate(absDist, [0, 1], [1, 0.72], Extrapolation.CLAMP),
+      transform: [
+        { translateY: interpolate(absDist, [0, 1], [0, 6], Extrapolation.CLAMP) },
+        { scale: interpolate(absDist, [0, 1], [1, 0.94], Extrapolation.CLAMP) },
+      ],
+    };
+  });
+
+  return (
+    <Animated.View
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+      style={[{ width: cardWidth }, slideStyle]}>
+      <TodayQuoteCard
+        decorative={!active}
+        quote={quote}
+        eyebrow={itemIndex === 0 ? 'QUOTE OF THE DAY' : 'MORE FOR TODAY'}
+        dateLabel={dateLabel}
+        position={`${itemIndex + 1} of ${total}`}
+        saved={saved}
+        onNext={onPress}
+        onToggleSave={onToggleSave}
+        onShare={onShare}
+        onCopy={onCopy}
+      />
+    </Animated.View>
   );
+}
+
+type CarouselDotProps = {
+  itemIndex: number;
+  snapInterval: number;
+  scrollX: SharedValue<number>;
+  accentColor: string;
+  borderColor: string;
+};
+
+function CarouselDot({ itemIndex, snapInterval, scrollX, accentColor, borderColor }: CarouselDotProps) {
+  const dotStyle = useAnimatedStyle(() => {
+    const distance = Math.min(1, Math.abs(scrollX.get() - itemIndex * snapInterval) / snapInterval);
+    return {
+      width: interpolate(distance, [0, 1], [22, 6], Extrapolation.CLAMP),
+      backgroundColor: interpolateColor(distance, [0, 1], [accentColor, borderColor]),
+    };
+  });
 
   return <Animated.View style={[styles.dot, dotStyle]} />;
 }
 
 /**
- * The day's quotes as a physical three-layer stack of cards. Tap for the next
- * one, or swipe either way; the arrows below do the same for anyone who cannot
- * swipe.
+ * The day's quotes as a horizontal snapping carousel. Neighbouring cards peek
+ * from both edges and glide smoothly into focus on the UI thread as you swipe,
+ * tap a card, or use the arrows below.
  */
 export function QuoteDeck({
   quotes,
@@ -74,242 +148,150 @@ export function QuoteDeck({
 }: QuoteDeckProps) {
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
-  const width = Math.max(1, Math.min(useWindowDimensions().width, MaxContentWidth));
-  const x = useSharedValue(0);
-  const isExiting = useSharedValue(false);
+  const windowWidth = useWindowDimensions().width;
+  const [viewportWidth, setViewportWidth] = useState(() => Math.max(1, Math.min(windowWidth, MaxContentWidth)));
 
   const count = quotes.length;
-  const quote = quotes[index];
-  const nextIndex = (index + 1) % count;
-  const prevIndex = (index - 1 + count) % count;
-  const nextQuote = quotes[nextIndex];
-  const prevQuote = quotes[prevIndex];
+  const sideInset = count > 1 ? PEEK_INSET : Spacing.three;
+  const cardWidth = Math.max(1, viewportWidth - sideInset * 2);
+  const snapInterval = cardWidth + CARD_GAP;
+  const deckKey = quotes.map((item) => item.id).join('|');
 
-  // Reset synchronously on commit when the active card changes so the card that
-  // rose to full scale underneath seamlessly becomes the top card with no flash.
-  useLayoutEffect(() => {
-    x.set(0);
-    isExiting.set(false);
-  }, [index, quote.id, x, isExiting]);
+  const scrollRef = useRef<React.ComponentRef<typeof Animated.ScrollView>>(null);
+  const scrollX = useSharedValue(index * snapInterval);
+  const suppressHaptic = useSharedValue(false);
+  const lastIndexRef = useRef(index);
+  const latestIndexRef = useRef(index);
 
-  const commitStep = (step: 1 | -1) => onIndexChange((index + step + count) % count);
+  useEffect(() => {
+    latestIndexRef.current = index;
+  }, [index]);
 
-  const go = (step: 1 | -1) => {
-    if (count < 2 || isExiting.get()) return;
-    triggerHaptic();
-    if (reduceMotion) {
-      commitStep(step);
-      return;
+  useEffect(() => {
+    const safeIndex = Math.max(0, Math.min(count - 1, latestIndexRef.current));
+    const offset = safeIndex * snapInterval;
+    scrollX.set(offset);
+    lastIndexRef.current = safeIndex;
+    scrollRef.current?.scrollTo({ x: offset, y: 0, animated: false });
+  }, [deckKey, snapInterval, count, scrollX]);
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onBeginDrag: () => {
+      suppressHaptic.set(false);
+    },
+    onScroll: (event) => {
+      scrollX.set(event.contentOffset.x);
+    },
+  });
+
+  useAnimatedReaction(
+    () => Math.max(0, Math.min(count - 1, Math.round(scrollX.get() / snapInterval))),
+    (currentPage, previousPage) => {
+      if (previousPage !== null && currentPage !== previousPage && !suppressHaptic.get()) {
+        scheduleOnRN(triggerSelectionHaptic);
+      }
+    },
+    [count, snapInterval],
+  );
+
+  const commitIndexFromOffset = (offsetX: number) => {
+    const settled = Math.max(0, Math.min(count - 1, Math.round(offsetX / snapInterval)));
+    if (settled !== lastIndexRef.current) {
+      lastIndexRef.current = settled;
+      onIndexChange(settled);
     }
-    isExiting.set(true);
-    x.set(
-      withTiming(-step * (width + EXIT_OVERSHOOT), { duration: EXIT_MS, easing: EASE_OUT }, (finished) => {
-        if (finished) scheduleOnRN(commitStep, step);
-        else isExiting.set(false);
-      }),
-    );
   };
 
-  const pan = Gesture.Pan()
-    .enabled(count > 1)
-    // Sideways only, so the page still scrolls when the drag starts on the card.
-    .activeOffsetX([-12, 12])
-    .failOffsetY([-14, 14])
-    .onUpdate((event) => {
-      if (isExiting.get()) return;
-      x.set(event.translationX);
-    })
-    .onEnd((event, success) => {
-      if (isExiting.get()) return;
-      if (!success) {
-        x.set(withSpring(0, { duration: 360, dampingRatio: 0.82 }));
-        return;
-      }
-      const far = Math.abs(event.translationX) > SWIPE_DISTANCE;
-      const fast = Math.abs(event.velocityX) > SWIPE_VELOCITY && event.velocityX * event.translationX > 0;
-      if (far || fast) {
-        const step: 1 | -1 = event.translationX < 0 ? 1 : -1;
-        isExiting.set(true);
-        scheduleOnRN(triggerHaptic);
-        if (reduceMotion) {
-          x.set(0);
-          scheduleOnRN(commitStep, step);
-          return;
-        }
-        const speedBoost = Math.min(80, Math.abs(event.velocityX) * 0.045);
-        const duration = Math.max(120, Math.round(EXIT_MS - speedBoost));
-        x.set(
-          withTiming(-step * (width + EXIT_OVERSHOOT), { duration, easing: EASE_OUT }, (finished) => {
-            if (finished) scheduleOnRN(commitStep, step);
-            else isExiting.set(false);
-          }),
-        );
-      } else {
-        x.set(withSpring(0, { duration: 360, dampingRatio: 0.82, velocity: event.velocityX }));
-      }
+  const handleMomentumEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    suppressHaptic.set(false);
+    commitIndexFromOffset(event.nativeEvent.contentOffset.x);
+  };
+
+  const handleScrollEndDrag = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const targetX = event.nativeEvent.targetContentOffset?.x;
+    if (typeof targetX === 'number') {
+      commitIndexFromOffset(targetX);
+      return;
+    }
+    const velocityX = event.nativeEvent.velocity?.x;
+    if (velocityX === undefined || Math.abs(velocityX) < 0.05) {
+      commitIndexFromOffset(event.nativeEvent.contentOffset.x);
+    }
+  };
+
+  const scrollToIndex = (targetIndex: number) => {
+    if (count < 2) return;
+    const target = ((targetIndex % count) + count) % count;
+    suppressHaptic.set(true);
+    triggerHaptic();
+    lastIndexRef.current = target;
+    onIndexChange(target);
+    scrollRef.current?.scrollTo({
+      x: target * snapInterval,
+      y: 0,
+      animated: !reduceMotion,
     });
-
-  const topCardStyle = useAnimatedStyle(() => {
-    const tx = x.get();
-    if (reduceMotion) {
-      return { transform: [{ translateX: tx }] };
-    }
-    const absX = Math.abs(tx);
-    return {
-      transform: [
-        { translateX: tx },
-        { translateY: Math.min(14, absX * 0.04) },
-        { rotate: `${(tx / width) * 7}deg` },
-      ],
-      opacity: interpolate(absX, [0, width * 0.82, width + EXIT_OVERSHOOT], [1, 0.96, 0.35], Extrapolation.CLAMP),
-    };
-  });
-
-  const nextCardStyle = useAnimatedStyle(() => {
-    const tx = x.get();
-    const visible = count === 2 || tx <= 0;
-    if (!visible) return { opacity: 0 };
-    if (reduceMotion) {
-      return {
-        opacity: 0.88,
-        transform: [{ translateY: 10 }, { scale: 0.95 }],
-      };
-    }
-    const progress = Math.min(1, Math.abs(tx) / (width * 0.65));
-    return {
-      opacity: interpolate(progress, [0, 1], [0.88, 1], Extrapolation.CLAMP),
-      transform: [
-        { translateY: interpolate(progress, [0, 1], [10, 0], Extrapolation.CLAMP) },
-        { scale: interpolate(progress, [0, 1], [0.95, 1], Extrapolation.CLAMP) },
-      ],
-    };
-  });
-
-  const prevCardStyle = useAnimatedStyle(() => {
-    const tx = x.get();
-    if (tx <= 0) return { opacity: 0 };
-    if (reduceMotion) {
-      return {
-        opacity: 0.88,
-        transform: [{ translateY: 10 }, { scale: 0.95 }],
-      };
-    }
-    const progress = Math.min(1, Math.abs(tx) / (width * 0.65));
-    return {
-      opacity: interpolate(progress, [0, 1], [0.88, 1], Extrapolation.CLAMP),
-      transform: [
-        { translateY: interpolate(progress, [0, 1], [10, 0], Extrapolation.CLAMP) },
-        { scale: interpolate(progress, [0, 1], [0.95, 1], Extrapolation.CLAMP) },
-      ],
-    };
-  });
-
-  const backCardStyle = useAnimatedStyle(() => {
-    if (reduceMotion) {
-      return {
-        opacity: 0.46,
-        transform: [{ translateY: 19 }, { scale: 0.9 }],
-      };
-    }
-    const progress = Math.min(1, Math.abs(x.get()) / (width * 0.65));
-    return {
-      opacity: interpolate(progress, [0, 1], [0.46, 0.78], Extrapolation.CLAMP),
-      transform: [
-        { translateY: interpolate(progress, [0, 1], [19, 10], Extrapolation.CLAMP) },
-        { scale: interpolate(progress, [0, 1], [0.9, 0.95], Extrapolation.CLAMP) },
-      ],
-    };
-  });
+  };
 
   return (
-    <View style={styles.wrapper}>
-      <View style={styles.stack}>
-        <View style={styles.stage}>
-          {count > 2 ? (
-            <Animated.View
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={[StyleSheet.absoluteFill, styles.backCard, backCardStyle]}>
-              <LinearGradient
-                colors={[LaunchQuoteColors.base, LaunchQuoteColors.mid, LaunchQuoteColors.edge]}
-                locations={[0, 0.62, 1]}
-                start={{ x: 0.1, y: 0 }}
-                end={{ x: 0.9, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-            </Animated.View>
-          ) : null}
-
-          {count > 1 ? (
-            <Animated.View
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={[StyleSheet.absoluteFill, nextCardStyle]}>
-              <TodayQuoteCard
-                decorative
-                quote={nextQuote}
-                eyebrow={nextIndex === 0 ? 'QUOTE OF THE DAY' : 'MORE FOR TODAY'}
-                dateLabel={dateLabel}
-                position={`${nextIndex + 1} of ${count}`}
-                saved={isSaved(nextQuote.id)}
-                onNext={() => {}}
-                onToggleSave={() => {}}
-                onShare={() => {}}
-                onCopy={() => {}}
-              />
-            </Animated.View>
-          ) : null}
-
-          {count > 2 ? (
-            <Animated.View
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={[StyleSheet.absoluteFill, prevCardStyle]}>
-              <TodayQuoteCard
-                decorative
-                quote={prevQuote}
-                eyebrow={prevIndex === 0 ? 'QUOTE OF THE DAY' : 'MORE FOR TODAY'}
-                dateLabel={dateLabel}
-                position={`${prevIndex + 1} of ${count}`}
-                saved={isSaved(prevQuote.id)}
-                onNext={() => {}}
-                onToggleSave={() => {}}
-                onShare={() => {}}
-                onCopy={() => {}}
-              />
-            </Animated.View>
-          ) : null}
-
-          <GestureDetector gesture={pan}>
-            <Animated.View style={topCardStyle}>
-              <TodayQuoteCard
-                quote={quote}
-                eyebrow={index === 0 ? 'QUOTE OF THE DAY' : 'MORE FOR TODAY'}
-                dateLabel={dateLabel}
-                position={`${index + 1} of ${count}`}
-                saved={isSaved(quote.id)}
-                onNext={() => go(1)}
-                onToggleSave={() => onToggleSave(quote)}
-                onShare={() => onShare(quote)}
-                onCopy={() => onCopy(quote)}
-              />
-            </Animated.View>
-          </GestureDetector>
-        </View>
-      </View>
+    <View
+      style={styles.wrapper}
+      onLayout={(event) => {
+        const nextWidth = Math.round(event.nativeEvent.layout.width);
+        if (nextWidth > 0 && nextWidth !== viewportWidth) {
+          setViewportWidth(nextWidth);
+        }
+      }}>
+      <Animated.ScrollView
+        ref={scrollRef}
+        horizontal
+        scrollEnabled={count > 1}
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={count > 1 ? snapInterval : undefined}
+        snapToAlignment="start"
+        decelerationRate="fast"
+        disableIntervalMomentum
+        directionalLockEnabled
+        nestedScrollEnabled
+        overScrollMode="never"
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onScroll={scrollHandler}
+        onMomentumScrollEnd={handleMomentumEnd}
+        onScrollEndDrag={handleScrollEndDrag}
+        contentContainerStyle={[styles.track, { paddingHorizontal: sideInset }]}>
+        {quotes.map((item, itemIndex) => (
+          <CarouselSlide
+            key={item.id}
+            quote={item}
+            itemIndex={itemIndex}
+            total={count}
+            active={itemIndex === index}
+            cardWidth={cardWidth}
+            snapInterval={snapInterval}
+            scrollX={scrollX}
+            reduceMotion={reduceMotion}
+            dateLabel={dateLabel}
+            saved={isSaved(item.id)}
+            onPress={() => (itemIndex === index ? scrollToIndex(index + 1) : scrollToIndex(itemIndex))}
+            onToggleSave={() => onToggleSave(item)}
+            onShare={() => onShare(item)}
+            onCopy={() => onCopy(item)}
+          />
+        ))}
+      </Animated.ScrollView>
 
       {count > 1 ? (
         <View style={styles.controls}>
-          <IconButton icon="chevron-left" label="Previous quote" onPress={() => go(-1)} />
+          <IconButton icon="chevron-left" label="Previous quote" onPress={() => scrollToIndex(index - 1)} />
           <View style={styles.middle}>
             <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              {quotes.map((item, dot) => (
-                <DeckDot
+              {quotes.map((item, dotIndex) => (
+                <CarouselDot
                   key={item.id}
-                  active={dot === index}
+                  itemIndex={dotIndex}
+                  snapInterval={snapInterval}
+                  scrollX={scrollX}
                   accentColor={theme.accent}
                   borderColor={theme.border}
                 />
@@ -319,7 +301,7 @@ export function QuoteDeck({
               {index + 1} of {count} · tap or swipe the card
             </ThemedText>
           </View>
-          <IconButton icon="next" label="Next quote" onPress={() => go(1)} />
+          <IconButton icon="next" label="Next quote" onPress={() => scrollToIndex(index + 1)} />
         </View>
       ) : null}
     </View>
@@ -327,17 +309,18 @@ export function QuoteDeck({
 }
 
 const styles = StyleSheet.create({
-  wrapper: { gap: Spacing.two },
-  // Room under the stage for the peeking second and third cards.
-  stack: { paddingBottom: 22 },
-  stage: { overflow: 'visible' },
-  backCard: {
-    borderRadius: Radius.xlarge,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: LaunchQuoteColors.hairline,
+  wrapper: { gap: Spacing.one },
+  track: {
+    paddingTop: Spacing.one,
+    paddingBottom: Spacing.three,
+    gap: CARD_GAP,
   },
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.three,
+  },
   middle: { flex: 1, alignItems: 'center', gap: Spacing.one },
   dots: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { height: 6, borderRadius: Radius.pill },

@@ -230,7 +230,7 @@ export function QuoteDeck({
               pointerEvents="none"
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
-              style={[styles.layer, styles.backCard, backCardStyle]}>
+              style={[StyleSheet.absoluteFill, styles.backCard, backCardStyle]}>
               <LinearGradient
                 colors={[LaunchQuoteColors.base, LaunchQuoteColors.mid, LaunchQuoteColors.edge]}
                 locations={[0, 0.62, 1]}
@@ -246,7 +246,7 @@ export function QuoteDeck({
               pointerEvents="none"
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
-              style={[styles.layer, nextCardStyle]}>
+              style={[StyleSheet.absoluteFill, nextCardStyle]}>
               <TodayQuoteCard
                 decorative
                 quote={nextQuote}
@@ -267,7 +267,7 @@ export function QuoteDeck({
               pointerEvents="none"
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
-              style={[styles.layer, prevCardStyle]}>
+              style={[StyleSheet.absoluteFill, prevCardStyle]}>
               <TodayQuoteCard
                 decorative
                 quote={prevQuote}
@@ -331,7 +331,6 @@ const styles = StyleSheet.create({
   // Room under the stage for the peeking second and third cards.
   stack: { paddingBottom: 22 },
   stage: { overflow: 'visible' },
-  layer: { ...StyleSheet.absoluteFillObject },
   backCard: {
     borderRadius: Radius.xlarge,
     overflow: 'hidden',

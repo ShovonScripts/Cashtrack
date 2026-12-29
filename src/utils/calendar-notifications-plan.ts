@@ -56,6 +56,7 @@ export function planCalendarEntryNotifications(
   const planned: ScheduledCalendarNotification[] = [];
   const baseDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0);
   const nowMs = now.getTime();
+  const horizonEndMs = nowMs + horizonDays * 86_400_000;
 
   for (let offset = 0; offset <= horizonDays + 1; offset += 1) {
     const target = new Date(baseDay);
@@ -77,7 +78,8 @@ export function planCalendarEntryNotifications(
         const [hourStr, minStr] = entry.time.split(':');
         const eventDate = new Date(year, month0, day, Number(hourStr), Number(minStr), 0, 0);
         const fireDate = new Date(eventDate.getTime() - minutesBefore * 60_000);
-        if (fireDate.getTime() <= nowMs) continue;
+        const fireMs = fireDate.getTime();
+        if (fireMs <= nowMs || fireMs > horizonEndMs) continue;
 
         const timeLabel = formatTime12(entry.time);
         const noteSuffix = entry.notes ? ` · ${entry.notes}` : '';
@@ -105,7 +107,8 @@ export function planCalendarEntryNotifications(
 
         if (entry.notifyOnDay !== false) {
           const dayDate = new Date(year, month0, day, 9, 0, 0, 0);
-          if (dayDate.getTime() > nowMs) {
+          const dayMs = dayDate.getTime();
+          if (dayMs > nowMs && dayMs <= horizonEndMs) {
             planned.push({
               id: `${CALENDAR_ENTRY_NOTIFICATION_PREFIX}spec-${entry.id}-${dateKey}-day`,
               entryId: entry.id,
@@ -118,7 +121,8 @@ export function planCalendarEntryNotifications(
 
         if (entry.notifyDayBefore !== false) {
           const eveDate = new Date(year, month0, day - 1, 18, 0, 0, 0);
-          if (eveDate.getTime() > nowMs) {
+          const eveMs = eveDate.getTime();
+          if (eveMs > nowMs && eveMs <= horizonEndMs) {
             planned.push({
               id: `${CALENDAR_ENTRY_NOTIFICATION_PREFIX}spec-${entry.id}-${dateKey}-eve`,
               entryId: entry.id,

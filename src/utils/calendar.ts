@@ -8,10 +8,13 @@ import type {
   CalendarEntry,
   CalendarEntryKind,
   CalendarFilter,
+  CalendarNotifyBefore,
   CalendarReminderEntry,
+  CalendarRepeat,
   CalendarSpecialDayEntry,
   CalendarSpecialOccasion,
 } from '../types/calendar.ts';
+import type { NoteColor } from '../types/note.ts';
 
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_24_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -35,6 +38,10 @@ const SPECIAL_OCCASIONS = new Set<CalendarSpecialOccasion>([
   'holiday',
   'other',
 ]);
+
+const NOTE_COLORS = new Set<NoteColor>(['default', 'red', 'blue', 'green', 'yellow', 'purple']);
+const CALENDAR_REPEATS = new Set<CalendarRepeat>(['none', 'daily', 'weekly', 'monthly', 'yearly']);
+const CALENDAR_NOTIFY_BEFORE = new Set<CalendarNotifyBefore>(['none', 'at-time', '15m', '1h', '1d']);
 
 let calendarIdCounter = 0;
 
@@ -167,8 +174,65 @@ export function normalizeCalendarEntry(raw: unknown): CalendarEntry | null {
     };
   }
 
-  if (row.kind === 'note' || row.kind === 'reminder') {
-    return raw as CalendarEntry;
+  if (row.kind === 'note') {
+    const parsedDate = typeof row.dateKey === 'string' ? parseDateKey(row.dateKey) : null;
+    if (!parsedDate) return null;
+    if (typeof row.title !== 'string' && typeof row.content !== 'string') return null;
+    const nowIso = new Date().toISOString();
+    const color: NoteColor =
+      typeof row.color === 'string' && NOTE_COLORS.has(row.color as NoteColor)
+        ? (row.color as NoteColor)
+        : 'default';
+    return {
+      id: row.id,
+      kind: 'note',
+      dateKey: toDateKey(parsedDate),
+      title: typeof row.title === 'string' ? row.title : '',
+      content: typeof row.content === 'string' ? row.content : '',
+      color,
+      createdAt: typeof row.createdAt === 'string' ? row.createdAt : nowIso,
+      updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : nowIso,
+    };
+  }
+
+  if (row.kind === 'reminder') {
+    const parsedDate = typeof row.dateKey === 'string' ? parseDateKey(row.dateKey) : null;
+    const title = typeof row.title === 'string' ? row.title.trim() : '';
+    const rawTime = typeof row.time === 'string' ? row.time.trim() : '';
+    if (!parsedDate || !title || !isValidTime24(rawTime)) return null;
+    const nowIso = new Date().toISOString();
+    const repeat: CalendarRepeat =
+      typeof row.repeat === 'string' && CALENDAR_REPEATS.has(row.repeat as CalendarRepeat)
+        ? (row.repeat as CalendarRepeat)
+        : 'none';
+    const notifyBefore =
+      typeof row.notifyBefore === 'string' && CALENDAR_NOTIFY_BEFORE.has(row.notifyBefore as CalendarNotifyBefore)
+        ? (row.notifyBefore as CalendarNotifyBefore)
+        : undefined;
+    const completedDates = Array.isArray(row.completedDates)
+      ? [
+          ...new Set(
+            row.completedDates
+              .map((item) => (typeof item === 'string' ? parseDateKey(item) : null))
+              .filter((d): d is Date => d !== null)
+              .map((d) => toDateKey(d)),
+          ),
+        ]
+      : undefined;
+    return {
+      id: row.id,
+      kind: 'reminder',
+      dateKey: toDateKey(parsedDate),
+      title,
+      notes: typeof row.notes === 'string' ? row.notes : '',
+      time: rawTime,
+      repeat,
+      ...(notifyBefore !== undefined ? { notifyBefore } : {}),
+      completed: typeof row.completed === 'boolean' ? row.completed : false,
+      ...(completedDates !== undefined ? { completedDates } : {}),
+      createdAt: typeof row.createdAt === 'string' ? row.createdAt : nowIso,
+      updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : nowIso,
+    };
   }
 
   return null;
@@ -311,14 +375,23 @@ export function buildMonthWeeks(
   return weeks;
 }
 
-/** Resolves an arbitrary stored date string (`YYYY-MM-DD` or ISO timestamp) to a local date key. */
-export function normalizeToDateKey(raw?: string | null): CalendarDateKey | null {
+/**
+ * Parses either a `YYYY-MM-DD` date key (as local noon) or an ISO timestamp
+ * into a local `Date`, returning `null` if invalid.
+ */
+export function parseLocalDueDate(raw?: string | null): Date | null {
   if (!raw) return null;
   const direct = parseDateKey(raw);
-  if (direct) return toDateKey(direct);
+  if (direct) return direct;
   const parsed = new Date(raw);
   if (Number.isNaN(parsed.getTime())) return null;
-  return toDateKey(parsed);
+  return parsed;
+}
+
+/** Resolves an arbitrary stored date string (`YYYY-MM-DD` or ISO timestamp) to a local date key. */
+export function normalizeToDateKey(raw?: string | null): CalendarDateKey | null {
+  const parsed = parseLocalDueDate(raw);
+  return parsed ? toDateKey(parsed) : null;
 }
 
 export type DayMarker = {

@@ -139,9 +139,27 @@ export default function CalendarScreen() {
   const now = useNow(60_000);
   const todayKey = toDateKey(now);
 
-  const initialDate = (typeof dateParam === 'string' && parseDateKey(dateParam)) || now;
-  const [viewMonth, setViewMonth] = useState({ year: initialDate.getFullYear(), month0: initialDate.getMonth() });
-  const [selectedDateKey, setSelectedDateKey] = useState<CalendarDateKey>(toDateKey(initialDate));
+  const validParamDate = typeof dateParam === 'string' ? parseDateKey(dateParam) : null;
+  const paramKey = validParamDate ? toDateKey(validParamDate) : undefined;
+  const [calendarSelection, setCalendarSelection] = useState<{
+    paramKey: string | undefined;
+    viewMonth: { year: number; month0: number };
+    selectedDateKey: CalendarDateKey;
+  }>(() => {
+    const base = validParamDate ?? now;
+    return {
+      paramKey,
+      viewMonth: { year: base.getFullYear(), month0: base.getMonth() },
+      selectedDateKey: toDateKey(base),
+    };
+  });
+
+  const paramChanged = paramKey !== undefined && calendarSelection.paramKey !== paramKey;
+  const viewMonth =
+    paramChanged && validParamDate
+      ? { year: validParamDate.getFullYear(), month0: validParamDate.getMonth() }
+      : calendarSelection.viewMonth;
+  const selectedDateKey = paramChanged && paramKey ? paramKey : calendarSelection.selectedDateKey;
   const [filter, setFilter] = useState<CalendarFilter>('all');
   const [entries, setEntries] = useState<CalendarEntry[] | null>(null);
   const [todos, setTodos] = useState<TodoItem[]>([]);
@@ -164,20 +182,36 @@ export default function CalendarScreen() {
     }, [loadData]),
   );
 
-  const shiftMonth = useCallback((offset: number) => {
-    triggerHaptic();
-    setViewMonth((current) => {
-      const next = new Date(current.year, current.month0 + offset, 1, 12, 0, 0);
-      return { year: next.getFullYear(), month0: next.getMonth() };
-    });
-  }, []);
+  const shiftMonth = useCallback(
+    (offset: number) => {
+      triggerHaptic();
+      setCalendarSelection((current) => {
+        const currentChanged = paramKey !== undefined && current.paramKey !== paramKey;
+        const currentMonth =
+          currentChanged && validParamDate
+            ? { year: validParamDate.getFullYear(), month0: validParamDate.getMonth() }
+            : current.viewMonth;
+        const currentSelected = currentChanged && paramKey ? paramKey : current.selectedDateKey;
+        const next = new Date(currentMonth.year, currentMonth.month0 + offset, 1, 12, 0, 0);
+        return {
+          paramKey,
+          viewMonth: { year: next.getFullYear(), month0: next.getMonth() },
+          selectedDateKey: currentSelected,
+        };
+      });
+    },
+    [paramKey, validParamDate],
+  );
 
   const jumpToDate = (dateKey: CalendarDateKey) => {
     const parsed = parseDateKey(dateKey);
     if (!parsed) return;
     triggerHaptic();
-    setViewMonth({ year: parsed.getFullYear(), month0: parsed.getMonth() });
-    setSelectedDateKey(dateKey);
+    setCalendarSelection({
+      paramKey,
+      viewMonth: { year: parsed.getFullYear(), month0: parsed.getMonth() },
+      selectedDateKey: dateKey,
+    });
   };
 
   const monthSwipe = Gesture.Pan()
@@ -441,7 +475,11 @@ export default function CalendarScreen() {
                         key={cellDateKey}
                         onPress={() => {
                           triggerHaptic();
-                          setSelectedDateKey(cellDateKey);
+                          setCalendarSelection({
+                            paramKey,
+                            viewMonth,
+                            selectedDateKey: cellDateKey,
+                          });
                         }}
                         accessibilityRole="button"
                         accessibilityLabel={`${monthLabel.split(' ')[0]} ${dayNum}${isToday ? ', today' : ''}${hasItems ? `, ${marker?.count} ${marker?.count === 1 ? 'item' : 'items'}` : ''}`}

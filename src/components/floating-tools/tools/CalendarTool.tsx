@@ -9,6 +9,7 @@ import { Palette, Radius, Spacing } from '@/constants/theme';
 import { useFinancialReminders, type ReminderWithDerivedStatus } from '@/context/financial-reminders-context';
 import { usePreferences } from '@/context/expense-context';
 import { useTheme } from '@/hooks/use-theme';
+import { parseLocalDueDate } from '@/utils/calendar';
 import { getReminderRemainingAmount } from '@/utils/reminder-payment';
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -37,13 +38,15 @@ export function CalendarTool({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   const remindersForMonth = reminders.filter((r) => {
-    const d = new Date(r.dueDate);
-    return d.getFullYear() === year && d.getMonth() === month;
+    const d = parseLocalDueDate(r.dueDate);
+    return d !== null && d.getFullYear() === year && d.getMonth() === month;
   });
 
   const remindersByDay = new Map<number, ReminderWithDerivedStatus[]>();
   for (const rem of remindersForMonth) {
-    const dayNum = new Date(rem.dueDate).getDate();
+    const d = parseLocalDueDate(rem.dueDate);
+    if (!d) continue;
+    const dayNum = d.getDate();
     const list = remindersByDay.get(dayNum) ?? [];
     list.push(rem);
     remindersByDay.set(dayNum, list);
@@ -151,7 +154,7 @@ export function CalendarTool({ onNavigate }: { onNavigate?: () => void }) {
               <Card key={rem.id} style={styles.reminderRowCard}>
                 <View style={styles.reminderInfo}>
                   <ThemedText type="smallBold" numberOfLines={1}>{rem.title}</ThemedText>
-                  <ThemedText type="caption" themeColor="textSecondary">{rem.category} · {rem.status === 'paid' ? 'Paid' : remainingAmount !== null ? formatAmount(remainingAmount) : 'Variable'}</ThemedText>
+                  <ThemedText type="caption" themeColor="textSecondary">{rem.category} · {rem.derivedStatus === 'paid' ? 'Paid' : remainingAmount !== null ? formatAmount(remainingAmount) : 'Variable'}</ThemedText>
                 </View>
               </Card>
             );

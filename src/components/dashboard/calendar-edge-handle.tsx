@@ -17,7 +17,7 @@ import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { getCalendarEntries } from '@/storage/calendar-storage';
 import { getTodos } from '@/storage/todo-storage';
-import { getMonthDayMarkers } from '@/utils/calendar';
+import { getMonthDayMarkers, parseDateKey, toDateKey } from '@/utils/calendar';
 import { triggerHaptic, triggerSelectionHaptic } from '@/utils/motion';
 
 const TAB_WIDTH = 48;
@@ -60,6 +60,9 @@ export function CalendarEdgeHandle() {
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
   const isDragging = useSharedValue(false);
+  const snappedX = useSharedValue(-1);
+  const snappedY = useSharedValue(-1);
+  const todayKey = toDateKey(now);
 
   // Restore saved edge & height across app restarts.
   useEffect(() => {
@@ -79,6 +82,11 @@ export function CalendarEdgeHandle() {
 
   // Keep docked cleanly on its edge when restored or when screen dimensions change.
   useEffect(() => {
+    if (Math.abs(snappedX.get() - targetX) < 0.5 && Math.abs(snappedY.get() - targetY) < 0.5) {
+      snappedX.set(-1);
+      snappedY.set(-1);
+      return;
+    }
     if (reduceMotion) {
       translateX.set(targetX);
       translateY.set(targetY);
@@ -86,14 +94,15 @@ export function CalendarEdgeHandle() {
       translateX.set(withSpring(targetX, { duration: 320, dampingRatio: 0.82 }));
       translateY.set(withSpring(targetY, { duration: 320, dampingRatio: 0.82 }));
     }
-  }, [targetX, targetY, reduceMotion, translateX, translateY]);
+  }, [targetX, targetY, reduceMotion, translateX, translateY, snappedX, snappedY]);
 
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      const year = now.getFullYear();
-      const month0 = now.getMonth();
-      const day = now.getDate();
+      const parsedToday = parseDateKey(todayKey) ?? new Date();
+      const year = parsedToday.getFullYear();
+      const month0 = parsedToday.getMonth();
+      const day = parsedToday.getDate();
 
       Promise.all([getCalendarEntries(), getTodos()])
         .then(([entries, todos]) => {
@@ -115,7 +124,7 @@ export function CalendarEdgeHandle() {
       return () => {
         cancelled = true;
       };
-    }, [now, reminders, debts]),
+    }, [todayKey, reminders, debts]),
   );
 
   const persistPosition = useCallback((nextSide: Side, nextY: number) => {
@@ -147,6 +156,8 @@ export function CalendarEdgeHandle() {
       const snapX = nextSide === 'left' ? 0 : Math.max(0, width - TAB_WIDTH);
       const snapY = Math.min(Math.max(translateY.get(), minY), maxY);
       isDragging.set(false);
+      snappedX.set(snapX);
+      snappedY.set(snapY);
       if (reduceMotion) {
         translateX.set(snapX);
         translateY.set(snapY);

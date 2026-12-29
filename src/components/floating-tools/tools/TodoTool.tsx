@@ -15,6 +15,7 @@ import {
 } from '@/storage/todo-storage';
 import type { TodoCategory, TodoItem, TodoPriority } from '@/types/todo';
 import { triggerHaptic } from '@/utils/motion';
+import { getTodoDueDateInfo } from '@/utils/todo';
 
 const PRIORITY_OPTIONS: { key: TodoPriority; label: string; color: string; icon: string }[] = [
   { key: 'high', label: 'High', color: FeatureColors.crimson, icon: 'alert-circle-outline' },
@@ -51,34 +52,6 @@ function calculateDueDate(quick: QuickDueDate): string | undefined {
     target.setHours(18, 0, 0, 0);
   }
   return target.toISOString();
-}
-
-function getDueDateInfo(dueDateIso?: string): { text: string; isOverdue: boolean; isToday: boolean } | null {
-  if (!dueDateIso) return null;
-  const due = new Date(dueDateIso);
-  if (Number.isNaN(due.getTime())) return null;
-
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const dueDay = new Date(due.getFullYear(), due.getMonth(), due.getDate());
-
-  const diffTime = dueDay.getTime() - today.getTime();
-  const diffDays = Math.round(diffTime / (1000 * 3600 * 24));
-
-  if (diffDays < 0) {
-    return { text: `${Math.abs(diffDays)}d overdue`, isOverdue: true, isToday: false };
-  }
-  if (diffDays === 0) {
-    return { text: 'Due today', isOverdue: false, isToday: true };
-  }
-  if (diffDays === 1) {
-    return { text: 'Due tomorrow', isOverdue: false, isToday: false };
-  }
-  return {
-    text: `Due ${due.toLocaleDateString('en', { month: 'short', day: 'numeric' })}`,
-    isOverdue: false,
-    isToday: false,
-  };
 }
 
 type FilterType = 'all' | 'pending' | 'completed';
@@ -488,7 +461,7 @@ export function TodoTool({ variant = 'compact' }: TodoToolProps) {
           {filteredTodos.map((item) => {
             const pObj = PRIORITY_OPTIONS.find((p) => p.key === item.priority) || PRIORITY_OPTIONS[1];
             const cObj = CATEGORY_OPTIONS.find((c) => c.key === item.category) || CATEGORY_OPTIONS[3];
-            const dueInfo = getDueDateInfo(item.dueDate);
+            const dueInfo = getTodoDueDateInfo(item.dueDate);
 
             return (
               <View

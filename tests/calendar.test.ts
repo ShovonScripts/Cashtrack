@@ -28,6 +28,7 @@ import {
   CALENDAR_ENTRY_NOTIFICATION_PREFIX,
   planCalendarEntryNotifications,
 } from '../src/utils/calendar-notifications-plan.ts';
+import { getTodoDueDateInfo } from '../src/utils/todo.ts';
 
 function makeSpecial(overrides: Partial<CalendarSpecialDayEntry> = {}): CalendarSpecialDayEntry {
   return {
@@ -342,5 +343,86 @@ describe('calendar entry notifications plan', () => {
     assert.equal(planned[2].title, 'New Year');
     assert.equal(planned[2].date.getMonth(), 0);
     assert.equal(planned[2].date.getDate(), 1);
+  });
+
+  it('respects horizonDays for trigger dates while still catching 1d-before alerts at the horizon edge', () => {
+    const now = new Date(2026, 11, 29, 12, 0, 0, 0);
+    const entries = [
+      makeReminder({
+        id: 'day3-1d',
+        dateKey: '2027-01-01',
+        time: '10:00',
+        notifyBefore: '1d',
+      }),
+      makeReminder({
+        id: 'day3-at-time',
+        dateKey: '2027-01-01',
+        time: '10:00',
+        notifyBefore: 'at-time',
+      }),
+    ];
+    const planned = planCalendarEntryNotifications(entries, now, { horizonDays: 2, limit: 10 });
+    assert.deepEqual(planned.map((item) => item.entryId), ['day3-1d']);
+  });
+});
+
+describe('normalizeCalendarEntry validation', () => {
+  it('validates and sanitizes stored notes and reminders, dropping malformed rows', () => {
+    assert.equal(normalizeCalendarEntry({ id: 'bad-note', kind: 'note' }), null);
+    assert.equal(normalizeCalendarEntry({ id: 'bad-note-date', kind: 'note', dateKey: '2026-02-30', title: 'Hi' }), null);
+
+    const validNote = normalizeCalendarEntry({
+      id: 'n1',
+      kind: 'note',
+      dateKey: '2026-12-30',
+      title: 'Note',
+      color: 'invalid-color',
+    });
+    assert.ok(validNote && validNote.kind === 'note');
+    assert.equal(validNote.color, 'default');
+    assert.equal(validNote.content, '');
+
+    assert.equal(normalizeCalendarEntry({ id: 'bad-rem', kind: 'reminder', dateKey: '2026-12-30', title: 'X' }), null);
+    assert.equal(
+      normalizeCalendarEntry({ id: 'bad-time', kind: 'reminder', dateKey: '2026-12-30', title: 'X', time: '25:00' }),
+      null,
+    );
+
+    const validRem = normalizeCalendarEntry({
+      id: 'r1',
+      kind: 'reminder',
+      dateKey: '2026-12-30',
+      title: '  Pay bill  ',
+      time: '09:30',
+      repeat: 'weird',
+      completedDates: ['2026-12-30', 'bad-date', '2026-12-30'],
+    });
+    assert.ok(validRem && validRem.kind === 'reminder');
+    assert.equal(validRem.title, 'Pay bill');
+    assert.equal(validRem.repeat, 'none');
+    assert.equal(validRem.completed, false);
+    assert.deepEqual(validRem.completedDates, ['2026-12-30']);
+  });
+});
+
+describe('todo due date parsing', () => {
+  it('interprets YYYY-MM-DD keys as local calendar dates without UTC shift', () => {
+    const now = new Date(2026, 11, 29, 20, 0, 0, 0);
+    assert.deepEqual(getTodoDueDateInfo('2026-12-29', now), {
+      text: 'Due today',
+      isOverdue: false,
+      isToday: true,
+    });
+    assert.deepEqual(getTodoDueDateInfo('2026-12-30', now), {
+      text: 'Due tomorrow',
+      isOverdue: false,
+      isToday: false,
+    });
+    assert.deepEqual(getTodoDueDateInfo('2026-12-28', now), {
+      text: '1d overdue',
+      isOverdue: true,
+      isToday: false,
+    });
+    assert.equal(getTodoDueDateInfo('not-a-date', now), null);
   });
 });

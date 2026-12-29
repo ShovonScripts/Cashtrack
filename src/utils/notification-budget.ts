@@ -17,9 +17,9 @@ export const IOS_PENDING_NOTIFICATION_LIMIT = 64;
 /** Each bill gets three: three days before, the day before, and on the day. */
 export const NOTIFICATIONS_PER_BILL = 3;
 /** Upcoming calendar moments scheduled at once. */
-export const CALENDAR_MOMENT_SLOTS = 5;
+export const CALENDAR_MOMENT_SLOTS = 3;
 /** Upcoming personal calendar reminder and special-day alerts on iOS. */
-export const CALENDAR_ENTRY_SLOTS_IOS = 5;
+export const CALENDAR_ENTRY_SLOTS_IOS = 6;
 /** Upcoming personal calendar reminder and special-day alerts on Android. */
 export const CALENDAR_ENTRY_SLOTS_ANDROID = 24;
 /** One per running quick timer. */
